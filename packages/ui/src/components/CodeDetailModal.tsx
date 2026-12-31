@@ -170,7 +170,7 @@ export function CodeDetailModal({
 
             <div className="min-w-0 flex-1">
               {isEditingName ? (
-                <div className="flex items-center gap-1.5 pr-1">
+                <div className="flex items-center gap-1.5 border-r border-border-subtle pr-2.5">
                   <h2 id="code-detail-title" className="sr-only">
                     Edit display name for {account.displayName}
                   </h2>
@@ -259,13 +259,14 @@ export function CodeDetailModal({
           </button>
         </div>
 
-        <div className="mt-5 rounded-2xl border border-border-subtle bg-subtle p-6 text-center">
+        <div className="mt-5 rounded-2xl border border-border-subtle bg-subtle p-4 text-center">
           <button
             type="button"
             onClick={() => void handleCopy()}
             data-testid="otp-code"
+            title="Click to copy code"
             aria-label={`One-time password ${otp.formattedCode}, click to copy`}
-            className="w-full rounded-xl py-1 font-mono text-[2.5rem] font-bold leading-none tracking-[0.12em] text-primary tabular-nums"
+            className="w-full cursor-pointer rounded-xl py-2.5 font-mono text-[2.5rem] font-bold leading-none tracking-[0.12em] text-primary tabular-nums transition-colors hover:bg-subtle-hover/60"
           >
             {otp.formattedCode || '------'}
           </button>
@@ -303,7 +304,7 @@ export function CodeDetailModal({
           </p>
         )}
 
-        <div className="mt-5 space-y-2.5">
+        <div className="mt-5 space-y-2">
           <button
             type="button"
             onClick={() => void handleCopy()}
@@ -314,20 +315,22 @@ export function CodeDetailModal({
             <span>{copied ? 'Copied!' : 'Copy Code'}</span>
           </button>
 
-          {copied && (
-            <p
-              role="status"
-              aria-live="polite"
-              className="rounded-xl bg-success-subtle px-3 py-1.5 text-center text-xs font-medium text-success-text"
-            >
-              {platform.capabilities.supportsClipboardAutoClear
-                ? 'Copied · auto-clears in 30s'
-                : 'Copied to clipboard'}
-            </p>
-          )}
+          <div className="flex min-h-[28px] items-center justify-center">
+            {copied && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="w-full rounded-xl bg-success-subtle px-3 py-1 text-center text-xs font-medium text-success-text"
+              >
+                {platform.capabilities.supportsClipboardAutoClear
+                  ? 'Copied · auto-clears in 30s'
+                  : 'Copied to clipboard'}
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="mt-4 flex justify-end border-t border-border-subtle pt-3">
+        <div className="mt-3 flex justify-end border-t border-border-subtle pt-3">
           <button
             type="button"
             onClick={() => onRequestDelete(account)}

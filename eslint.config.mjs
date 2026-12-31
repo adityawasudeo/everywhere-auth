@@ -31,6 +31,11 @@ const CORE_FORBIDDEN_IMPORTS = [
 
 const CORE_FORBIDDEN_PATTERNS = [
   { group: ['@capacitor/*'], message: 'packages/core must not import @capacitor/*.' },
+  { group: ['electron/*'], message: 'packages/core must not import electron.' },
+  {
+    group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
+    message: 'packages/core must not import @everywhere-auth/desktop.',
+  },
   { group: ['react/*'], message: 'packages/core must not import react.' },
   { group: ['react-dom/*'], message: 'packages/core must not import react-dom.' },
   { group: ['node:*'], message: 'packages/core must not import Node built-ins.' },
@@ -54,6 +59,12 @@ const PLATFORM_FORBIDDEN_IMPORTS = [
 
 const PLATFORM_FORBIDDEN_PATTERNS = [
   { group: ['@capacitor/*'], message: 'packages/platform must not import @capacitor/*.' },
+  { group: ['electron/*'], message: 'packages/platform must not import electron.' },
+  { group: ['node:*'], message: 'packages/platform must not import Node built-ins.' },
+  {
+    group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
+    message: 'packages/platform must not import @everywhere-auth/desktop.',
+  },
   { group: ['react/*'], message: 'packages/platform must not import react.' },
   { group: ['react-dom/*'], message: 'packages/platform must not import react-dom.' },
 ];
@@ -72,6 +83,29 @@ const UI_FORBIDDEN_PATTERNS = [
   { group: ['@capacitor/*'], message: 'packages/ui must not import @capacitor/*.' },
   { group: ['node:*'], message: 'packages/ui must not import Node built-ins.' },
   { group: ['electron/*'], message: 'packages/ui must not import electron.' },
+  {
+    group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
+    message: 'packages/ui must not import @everywhere-auth/desktop.',
+  },
+];
+
+const CLIENT_FORBIDDEN_IMPORTS = [
+  {
+    name: 'electron',
+    message: 'apps/client must not import electron; use window.everywhereAuth bridge.',
+  },
+  { name: 'fs', message: 'apps/client must not import Node fs.' },
+  { name: 'fs/promises', message: 'apps/client must not import Node fs.' },
+  { name: 'child_process', message: 'apps/client must not import Node child_process.' },
+];
+
+const CLIENT_FORBIDDEN_PATTERNS = [
+  { group: ['electron/*'], message: 'apps/client must not import electron.' },
+  { group: ['node:*'], message: 'apps/client must not import Node built-ins.' },
+  {
+    group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
+    message: 'apps/client must not import @everywhere-auth/desktop.',
+  },
 ];
 
 const BROWSER_RESTRICTED_PROPERTIES = [
@@ -132,6 +166,8 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/dist-e2e/**',
+      '**/client-dist/**',
+      '**/release/**',
       '**/coverage/**',
       '**/node_modules/**',
       'playwright-report/**',
@@ -218,6 +254,18 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/client/src/**/*.{ts,tsx,mts,mjs,js}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: CLIENT_FORBIDDEN_IMPORTS,
+          patterns: CLIENT_FORBIDDEN_PATTERNS,
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/ui/src/**/*.{ts,tsx,mts,mjs,js}', 'apps/client/src/**/*.{ts,tsx,mts,mjs,js}'],
     rules: {
       'no-restricted-globals': [
@@ -230,6 +278,15 @@ export default tseslint.config(
         'EventSource',
       ],
       'no-restricted-properties': ['error', ...BROWSER_RESTRICTED_PROPERTIES],
+    },
+  },
+  {
+    files: ['apps/desktop/**/*.{ts,mts,mjs,js}'],
+    languageOptions: {
+      globals: {
+        ...globals.es2022,
+        ...globals.node,
+      },
     },
   },
   eslintConfigPrettier

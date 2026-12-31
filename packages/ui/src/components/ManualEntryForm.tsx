@@ -215,10 +215,10 @@ export function ManualEntryForm({
   return (
     <form
       onSubmit={(e) => void handleFormSubmit(e)}
-      className="p-6"
+      className="flex max-h-[88vh] flex-col"
       data-testid="manual-entry-form"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 px-6 pt-6 pb-4">
         <div>
           <h2 id="add-account-title" className="text-lg font-semibold text-primary">
             Add Account
@@ -243,7 +243,7 @@ export function ManualEntryForm({
         </button>
       </div>
 
-      <div className="mt-4 space-y-3.5">
+      <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-6 pb-4">
         <div>
           <label htmlFor="ewa-display-name" className="block text-xs font-medium text-secondary">
             Display Name <span className="text-muted">(optional)</span>
@@ -549,7 +549,7 @@ export function ManualEntryForm({
         )}
       </div>
 
-      <div className="mt-6 flex items-center justify-end gap-2.5">
+      <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-border-subtle bg-surface px-6 py-4">
         <button
           type="button"
           onClick={onCancel}

@@ -160,13 +160,7 @@ function WorkspaceShell() {
         onSecurity={() => setIsSecurityOpen(true)}
       />
 
-      {isExportOpen && (
-        <ExportModal
-          isOpen={true}
-          onClose={() => setIsExportOpen(false)}
-          onExported={() => showToast('Encrypted backup saved')}
-        />
-      )}
+      {isExportOpen && <ExportModal isOpen={true} onClose={() => setIsExportOpen(false)} />}
 
       {isImportOpen && (
         <ImportModal

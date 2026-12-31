@@ -113,6 +113,19 @@
     outline: 2px solid var(--ewa-focus-ring);
     outline-offset: 2px;
   }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--ewa-focus-ring);
+    outline-offset: -1px;
+  }
+
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 .ewa-account-tile {

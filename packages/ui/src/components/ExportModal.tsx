@@ -9,7 +9,7 @@ import { Modal } from './Modal.js';
 export interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onExported: () => void;
+  onExported?: () => void;
 }
 
 interface StrengthResult {
@@ -138,8 +138,8 @@ export function ExportModal({ isOpen, onClose, onExported }: ExportModalProps) {
       }
       const yyyyMmDd = new Date(clock.now()).toISOString().slice(0, 10);
       const filename = `everywhere-auth-backup-${yyyyMmDd}.ewa`;
-      await platform.fileIO.saveFile(filename, bytes, 'application/octet-stream');
-      if (sessionId !== sessionIdRef.current) {
+      const saved = await platform.fileIO.saveFile(filename, bytes, 'application/octet-stream');
+      if (sessionId !== sessionIdRef.current || !saved) {
         bytes.fill(0);
         return;
       }
@@ -148,7 +148,7 @@ export function ExportModal({ isOpen, onClose, onExported }: ExportModalProps) {
       setShowPassphrase(false);
       setSavedBytes(bytes);
       setSavedFilename(filename);
-      onExported();
+      onExported?.();
     } catch (err) {
       if (sessionId !== sessionIdRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to export encrypted backup');

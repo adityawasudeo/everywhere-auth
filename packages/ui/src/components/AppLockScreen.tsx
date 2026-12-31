@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useClock } from '../context/ClockContext.js';
+import { usePlatform } from '../context/PlatformContext.js';
 import { useVault } from '../context/VaultContext.js';
 import { LockIcon, ShieldIcon } from './Icons.js';
 
 export function AppLockScreen() {
+  const platform = usePlatform();
   const { clock, clockVersion } = useClock();
   const { biometricsAvailable, lockoutUntilMs, unlockWithPin, unlockWithBiometrics } = useVault();
 
@@ -163,7 +165,9 @@ export function AppLockScreen() {
             data-testid="unlock-biometrics"
             className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-border-strong bg-subtle px-4 text-sm font-medium text-primary hover:bg-subtle-hover disabled:opacity-50"
           >
-            Unlock with Biometrics
+            {platform.capabilities.platform === 'macos'
+              ? 'Unlock with Touch ID'
+              : 'Unlock with Biometrics'}
           </button>
         )}
       </div>

@@ -17,33 +17,40 @@ export function Toast({ toast, onDismiss }: ToastProps) {
   }
 
   const tone = toast.tone ?? 'success';
-  const toneClasses =
+  const containerClasses =
     tone === 'error'
-      ? 'border-danger-border bg-danger-subtle text-danger-text'
+      ? 'border-danger-border bg-surface text-danger-text'
       : tone === 'success'
-        ? 'border-border-subtle bg-success-subtle text-success-text'
-        : 'border-border-subtle bg-surface text-primary';
+        ? 'border-success/35 bg-surface text-primary'
+        : 'border-border-strong bg-surface text-primary';
+
+  const iconClasses =
+    tone === 'error'
+      ? 'text-danger-text'
+      : tone === 'success'
+        ? 'text-success-text'
+        : 'text-accent-text';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4 sm:top-auto sm:bottom-5">
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 sm:bottom-5">
       <div
         role="status"
         aria-live="polite"
         data-testid="toast-banner"
         style={{ boxShadow: 'var(--ewa-shadow-modal)' }}
-        className={`pointer-events-auto flex items-center gap-2.5 rounded-full border px-4 py-2.5 text-sm font-medium ${toneClasses}`}
+        className={`pointer-events-auto flex max-w-full items-center gap-2.5 rounded-full border px-4 py-2.5 text-sm font-medium ${containerClasses}`}
       >
         {tone === 'error' ? (
-          <AlertIcon className="h-4 w-4 shrink-0" />
+          <AlertIcon className={`h-4 w-4 shrink-0 ${iconClasses}`} />
         ) : (
-          <CheckIcon className="h-4 w-4 shrink-0" />
+          <CheckIcon className={`h-4 w-4 shrink-0 ${iconClasses}`} />
         )}
-        <span>{toast.text}</span>
+        <span className="truncate">{toast.text}</span>
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="ml-1 rounded-full p-0.5 opacity-80 hover:opacity-100"
+          className="ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-secondary hover:bg-subtle hover:text-primary"
         >
           <CloseIcon className="h-3.5 w-3.5" />
         </button>

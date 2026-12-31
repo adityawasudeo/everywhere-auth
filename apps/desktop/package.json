@@ -1,11 +1,31 @@
 {
   "name": "@everywhere-auth/desktop",
+  "productName": "Everywhere Auth",
+  "description": "Standalone, offline-first cross-platform 2FA authenticator",
+  "homepage": "https://github.com/everywhere-auth/everywhere-auth",
+  "author": "Everywhere Auth Contributors <security@everywhere-auth.local>",
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "main": "dist/main.mjs",
   "scripts": {
-    "build": "node -e \"console.log('apps/desktop scaffold placeholder (implemented in M3)')\"",
-    "typecheck": "node -e \"process.exit(0)\"",
-    "test": "node -e \"process.exit(0)\""
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "pnpm build && electron .",
+    "package:dir": "pnpm build && electron-builder --dir",
+    "package": "pnpm build && electron-builder"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "@everywhere-auth/client": "workspace:*",
+    "@everywhere-auth/platform": "workspace:*",
+    "@types/node": "^22.15.0",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.2",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0",
+    "zod": "^3.24.2"
   }
 }
