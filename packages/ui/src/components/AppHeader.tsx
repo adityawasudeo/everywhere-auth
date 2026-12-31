@@ -1,13 +1,5 @@
 import { useTheme } from '../context/ThemeContext.js';
-import {
-  CloseIcon,
-  MenuIcon,
-  MoonIcon,
-  PlusIcon,
-  SearchIcon,
-  ShieldIcon,
-  SunIcon,
-} from './Icons.js';
+import { CloseIcon, MenuIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon, AppLogo } from './Icons.js';
 
 export interface AppHeaderProps {
   searchQuery: string;
@@ -32,10 +24,8 @@ export function AppHeader({ searchQuery, onSearchChange, onOpenMenu, onOpenAdd }
           >
             <MenuIcon className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-subtle text-accent-text">
-              <ShieldIcon className="h-5 w-5" />
-            </span>
+          <div className="flex items-center gap-2.5">
+            <AppLogo size="sm" />
             <h1 className="text-base font-semibold tracking-tight text-primary sm:text-lg">
               Everywhere Auth
             </h1>

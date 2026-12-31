@@ -63,14 +63,14 @@ describe('Double-Confirmation Delete & App Lock', () => {
     // Delete via Hamburger menu: cancel step 1 -> preserves
     await user.click(screen.getByTestId('menu-button'));
     await user.click(screen.getByTestId('menu-delete'));
-    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Delete DeleteMe' }));
     await user.click(screen.getByTestId('delete-cancel-1'));
     expect(screen.getAllByTestId('account-tile')).toHaveLength(2);
 
     // Cancel step 2 -> preserves
     await user.click(screen.getByTestId('menu-button'));
     await user.click(screen.getByTestId('menu-delete'));
-    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Delete DeleteMe' }));
     await user.click(screen.getByTestId('delete-continue-1'));
     expect(screen.getByTestId('delete-confirm-final')).toBeDisabled();
     await user.click(screen.getByTestId('delete-cancel-2'));
@@ -79,7 +79,7 @@ describe('Double-Confirmation Delete & App Lock', () => {
     // Confirm step 2 -> deletes
     await user.click(screen.getByTestId('menu-button'));
     await user.click(screen.getByTestId('menu-delete'));
-    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Delete DeleteMe' }));
     await user.click(screen.getByTestId('delete-continue-1'));
     await user.click(screen.getByTestId('delete-confirm-checkbox'));
     await user.click(screen.getByTestId('delete-confirm-final'));

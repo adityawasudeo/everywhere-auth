@@ -44,10 +44,7 @@ function WorkspaceShell() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [deleteState, setDeleteState] = useState<{
-    isOpen: boolean;
-    targetId: string | null;
-  }>({ isOpen: false, targetId: null });
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastIdRef = useRef(0);
@@ -65,7 +62,7 @@ function WorkspaceShell() {
       setIsMenuOpen(false);
       setIsExportOpen(false);
       setIsImportOpen(false);
-      setDeleteState({ isOpen: false, targetId: null });
+      setIsDeleteOpen(false);
       setIsSecurityOpen(false);
       setToast(null);
     }
@@ -79,10 +76,6 @@ function WorkspaceShell() {
 
   const selectedAccount =
     selectedAccountId !== null ? (accounts.find((a) => a.id === selectedAccountId) ?? null) : null;
-  const deleteTargetAccount =
-    deleteState.targetId !== null
-      ? (accounts.find((a) => a.id === deleteState.targetId) ?? null)
-      : null;
 
   if (status === 'loading') {
     return (
@@ -135,10 +128,6 @@ function WorkspaceShell() {
         <CodeDetailModal
           account={selectedAccount}
           onClose={() => setSelectedAccountId(null)}
-          onRequestDelete={(acc) => {
-            setSelectedAccountId(null);
-            setDeleteState({ isOpen: true, targetId: acc.id });
-          }}
           onNotify={(msg) => showToast(msg)}
         />
       )}
@@ -156,7 +145,7 @@ function WorkspaceShell() {
         onClose={() => setIsMenuOpen(false)}
         onExport={() => setIsExportOpen(true)}
         onImport={() => setIsImportOpen(true)}
-        onDeleteAccounts={() => setDeleteState({ isOpen: true, targetId: null })}
+        onDeleteAccounts={() => setIsDeleteOpen(true)}
         onSecurity={() => setIsSecurityOpen(true)}
       />
 
@@ -170,11 +159,10 @@ function WorkspaceShell() {
         />
       )}
 
-      {deleteState.isOpen && (
+      {isDeleteOpen && (
         <DeleteFlow
           isOpen={true}
-          initialTarget={deleteTargetAccount}
-          onClose={() => setDeleteState({ isOpen: false, targetId: null })}
+          onClose={() => setIsDeleteOpen(false)}
           onDeleted={(name) => showToast(`Deleted "${name}"`)}
         />
       )}

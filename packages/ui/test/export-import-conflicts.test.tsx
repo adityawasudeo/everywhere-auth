@@ -69,12 +69,10 @@ describe('Export, Import & Conflict Resolution', () => {
 
     await user.click(screen.getByTestId('export-done-button'));
 
-    // Delete Gmail so import has 1 non-conflicting + 1 conflict
-    const gmailTile = screen
-      .getAllByTestId('account-tile')
-      .find((t) => t.getAttribute('data-brand-slug') === 'gmail')!;
-    await user.click(gmailTile);
-    await user.click(screen.getByTestId('delete-account-button'));
+    // Delete Gmail via hamburger menu so import has 1 non-conflicting + 1 conflict
+    await user.click(screen.getByTestId('menu-button'));
+    await user.click(screen.getByTestId('menu-delete'));
+    await user.click(screen.getByRole('button', { name: 'Delete Gmail' }));
     await user.click(screen.getByTestId('delete-continue-1'));
     await user.click(screen.getByTestId('delete-confirm-checkbox'));
     await user.click(screen.getByTestId('delete-confirm-final'));

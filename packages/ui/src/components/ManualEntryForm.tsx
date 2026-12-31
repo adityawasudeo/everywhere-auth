@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   DEFAULT_TOTP_PERIOD,
   MAX_ACCOUNT_ID_LENGTH,
@@ -16,9 +16,10 @@ import {
   type OtpType,
   type ParsedOtpAuthUri,
 } from '@everywhere-auth/core';
+import { usePlatform } from '../context/PlatformContext.js';
 import { useOtpCode } from '../hooks/useOtpCode.js';
 import { CountdownBar } from './CountdownBar.js';
-import { AlertIcon, ChevronDownIcon, CloseIcon, PlusIcon } from './Icons.js';
+import { AlertIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, PlusIcon } from './Icons.js';
 import { ServiceIcon } from './ServiceIcon.js';
 
 export interface ManualEntryFormProps {
@@ -34,6 +35,7 @@ export function ManualEntryForm({
   onCancel,
   onBackToQr,
 }: ManualEntryFormProps) {
+  const platform = usePlatform();
   const [displayName, setDisplayName] = useState(
     initialData ? initialData.issuer || initialData.accountId || 'Account' : ''
   );
@@ -52,6 +54,7 @@ export function ManualEntryForm({
   const [secretTouched, setSecretTouched] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [previewCopied, setPreviewCopied] = useState(false);
 
   const periodValidation = useMemo(() => {
     const trimmed = periodText.trim();
@@ -158,6 +161,26 @@ export function ManualEntryForm({
     counter: counterValidation.value,
     enabled: secretValidation.valid && advancedValid,
   });
+
+  useEffect(() => {
+    setPreviewCopied(false);
+  }, [previewOtp.code]);
+
+  useEffect(() => {
+    if (!previewCopied) return;
+    const timer = setTimeout(() => setPreviewCopied(false), 2_000);
+    return () => clearTimeout(timer);
+  }, [previewCopied]);
+
+  const handleCopyPreview = async () => {
+    if (!previewOtp.code) return;
+    try {
+      await platform.clipboard.copySensitive(previewOtp.code, 30_000);
+      setPreviewCopied(true);
+    } catch {
+      // Ignore clipboard failure during preview
+    }
+  };
 
   const handleSecretChange = (rawValue: string) => {
     setSubmitError(null);
@@ -520,13 +543,33 @@ export function ManualEntryForm({
               </span>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between gap-4">
-              <span
-                data-testid="preview-otp-code"
-                className="font-mono text-[1.875rem] font-bold leading-none tracking-[0.1em] text-primary tabular-nums"
-              >
-                {previewOtp.formattedCode}
-              </span>
+            <div className="mt-2.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span
+                  data-testid="preview-otp-code"
+                  className="font-mono text-[1.875rem] font-bold leading-none tracking-[0.1em] text-primary tabular-nums"
+                >
+                  {previewOtp.formattedCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPreview()}
+                  aria-label={previewCopied ? 'Preview code copied' : 'Copy preview code'}
+                  title={previewCopied ? 'Copied!' : 'Copy code'}
+                  data-testid="preview-copy-button"
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                    previewCopied
+                      ? 'border-success/40 bg-success-subtle text-success-text'
+                      : 'border-border-strong bg-surface text-secondary hover:bg-subtle-hover hover:text-primary'
+                  }`}
+                >
+                  {previewCopied ? (
+                    <CheckIcon className="h-4 w-4" />
+                  ) : (
+                    <CopyIcon className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
               {type === 'totp' && (
                 <div className="flex-1">
                   <CountdownBar

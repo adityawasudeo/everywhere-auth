@@ -145,9 +145,10 @@ test('Electron desktop E2E: hardening, disk encryption, restart persistence, exp
       expect(exportDisk.includes(Buffer.from(sensitive, 'utf8'))).toBe(false);
     }
 
-    // Delete Gmail
-    await relaunchedPage.locator('[data-brand-slug="gmail"]').click();
-    await relaunchedPage.getByTestId('delete-account-button').click();
+    // Delete Gmail via hamburger menu
+    await relaunchedPage.getByTestId('menu-button').click();
+    await relaunchedPage.getByTestId('menu-delete').click();
+    await relaunchedPage.getByRole('button', { name: 'Delete Gmail' }).click();
     await relaunchedPage.getByTestId('delete-continue-1').click();
     await relaunchedPage.getByTestId('delete-confirm-checkbox').check();
     await relaunchedPage.getByTestId('delete-confirm-final').click();

@@ -9,23 +9,17 @@ import { usePlatform } from '../context/PlatformContext.js';
 import { useVault } from '../context/VaultContext.js';
 import { useOtpCode } from '../hooks/useOtpCode.js';
 import { CountdownBar } from './CountdownBar.js';
-import { CheckIcon, CloseIcon, CopyIcon, PencilIcon, RefreshIcon, TrashIcon } from './Icons.js';
+import { CheckIcon, CloseIcon, CopyIcon, PencilIcon, RefreshIcon } from './Icons.js';
 import { Modal } from './Modal.js';
 import { ServiceIcon } from './ServiceIcon.js';
 
 export interface CodeDetailModalProps {
   account: AccountRecord | null;
   onClose: () => void;
-  onRequestDelete: (account: AccountRecord) => void;
   onNotify: (text: string) => void;
 }
 
-export function CodeDetailModal({
-  account,
-  onClose,
-  onRequestDelete,
-  onNotify,
-}: CodeDetailModalProps) {
+export function CodeDetailModal({ account, onClose, onNotify }: CodeDetailModalProps) {
   const platform = usePlatform();
   const { updateAccount, incrementHotpCounter } = useVault();
 
@@ -328,18 +322,6 @@ export function CodeDetailModal({
               </p>
             )}
           </div>
-        </div>
-
-        <div className="mt-3 flex justify-end border-t border-border-subtle pt-3">
-          <button
-            type="button"
-            onClick={() => onRequestDelete(account)}
-            data-testid="delete-account-button"
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-danger-text hover:bg-danger-subtle"
-          >
-            <TrashIcon className="h-3.5 w-3.5" />
-            <span>Delete</span>
-          </button>
         </div>
       </div>
     </Modal>

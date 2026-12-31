@@ -373,3 +373,46 @@ export function RefreshIcon({ className = 'h-4 w-4', ...props }: IconProps) {
     </svg>
   );
 }
+
+export function KeyIcon({ className = 'h-6 w-6', ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M15.2 3.5a5.3 5.3 0 0 0-4.96 7.16L3.65 17.25a1.5 1.5 0 0 0-.44 1.06v1.94A1.25 1.25 0 0 0 4.46 21.5h2.04a1 1 0 0 0 1-1v-1.25h1.25a1 1 0 0 0 1-1V17h1.25a1 1 0 0 0 .71-.29l1.63-1.63A5.3 5.3 0 1 0 15.2 3.5Zm1.45 3.15a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Z"
+      />
+    </svg>
+  );
+}
+
+export interface AppLogoProps {
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export function AppLogo({ size = 'sm' }: AppLogoProps) {
+  const boxSize =
+    size === 'lg'
+      ? 'h-14 w-14 rounded-2xl'
+      : size === 'md'
+        ? 'h-9 w-9 rounded-xl'
+        : 'h-8 w-8 rounded-lg';
+  const iconSize = size === 'lg' ? 'h-8 w-8' : size === 'md' ? 'h-5 w-5' : 'h-[18px] w-[18px]';
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center text-white ${boxSize}`}
+      style={{
+        background: 'linear-gradient(135deg, #0EA5E9 0%, #2563EB 45%, #4F46E5 78%, #7C3AED 100%)',
+        boxShadow:
+          size === 'lg'
+            ? 'inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px -4px rgba(79, 70, 229, 0.5)'
+            : 'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 3px 10px -2px rgba(79, 70, 229, 0.45)',
+      }}
+    >
+      <KeyIcon className={`${iconSize} drop-shadow-[0_1px_1px_rgba(15,23,42,0.28)]`} />
+    </span>
+  );
+}

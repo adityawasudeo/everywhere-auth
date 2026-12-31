@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useTheme, type ThemePreference } from '../context/ThemeContext.js';
 import { useVault } from '../context/VaultContext.js';
 import { useFocusTrap } from '../hooks/useFocusTrap.js';
-import { CloseIcon, DownloadIcon, LockIcon, ShieldIcon, TrashIcon, UploadIcon } from './Icons.js';
+import { AppLogo, CloseIcon, DownloadIcon, LockIcon, TrashIcon, UploadIcon } from './Icons.js';
 
 export interface HamburgerMenuProps {
   isOpen: boolean;
@@ -57,9 +57,7 @@ export function HamburgerMenu({
         <div>
           <div className="flex items-center justify-between border-b border-border-subtle pb-4">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-accent-subtle text-accent-text">
-                <ShieldIcon className="h-5 w-5" />
-              </span>
+              <AppLogo size="md" />
               <div>
                 <p className="text-sm font-semibold text-primary">Everywhere Auth</p>
                 <p className="text-xs text-muted">Standalone Vault</p>

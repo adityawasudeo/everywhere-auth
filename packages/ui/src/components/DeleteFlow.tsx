@@ -7,14 +7,14 @@ import { ServiceIcon } from './ServiceIcon.js';
 
 export interface DeleteFlowProps {
   isOpen: boolean;
-  initialTarget: AccountRecord | null;
+  initialTarget?: AccountRecord | null;
   onClose: () => void;
   onDeleted: (displayName: string) => void;
 }
 
 type DeleteStep = 'select' | 'confirm-1' | 'confirm-2';
 
-export function DeleteFlow({ isOpen, initialTarget, onClose, onDeleted }: DeleteFlowProps) {
+export function DeleteFlow({ isOpen, initialTarget = null, onClose, onDeleted }: DeleteFlowProps) {
   const { accounts, deleteAccount } = useVault();
   const [step, setStep] = useState<DeleteStep>('select');
   const [target, setTarget] = useState<AccountRecord | null>(null);
@@ -135,6 +135,7 @@ export function DeleteFlow({ isOpen, initialTarget, onClose, onDeleted }: Delete
                           setError(null);
                           setStep('confirm-1');
                         }}
+                        aria-label={`Delete ${acc.displayName}`}
                         data-testid={`select-delete-${acc.id}`}
                         className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-danger-border bg-danger-subtle px-3 text-xs font-medium text-danger-text hover:opacity-90"
                       >

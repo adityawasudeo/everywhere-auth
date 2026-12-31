@@ -1,4 +1,4 @@
-import { PlusIcon, ShieldIcon, UploadIcon } from './Icons.js';
+import { AppLogo, PlusIcon, UploadIcon } from './Icons.js';
 
 export interface EmptyStateProps {
   onAddAccount: () => void;
@@ -12,8 +12,8 @@ export function EmptyState({ onAddAccount, onImportBackup }: EmptyStateProps) {
       className="mx-auto mt-10 max-w-lg rounded-[20px] border border-border-subtle bg-surface p-8 text-center"
       style={{ boxShadow: 'var(--ewa-shadow-card)' }}
     >
-      <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-subtle text-accent-text">
-        <ShieldIcon className="h-7 w-7" />
+      <div className="mx-auto flex justify-center">
+        <AppLogo size="lg" />
       </div>
       <h2 className="mt-4 text-xl font-semibold text-primary">No accounts yet</h2>
       <p className="mt-2 text-sm text-secondary">

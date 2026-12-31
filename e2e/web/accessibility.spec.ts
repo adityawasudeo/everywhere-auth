@@ -49,20 +49,23 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByTestId('account-tile').first().click();
     await expect(page.getByTestId('code-detail-modal')).toBeVisible();
     await expectZeroAxeViolations(page);
+    await page.getByTestId('close-code-detail').click();
 
-    // 5. Delete Step 2 Confirmation Dialog
-    await page.getByTestId('delete-account-button').click();
+    // 5. Hamburger Menu Drawer
+    await page.getByTestId('menu-button').click();
+    await expect(page.getByTestId('hamburger-menu')).toBeVisible();
+    await expectZeroAxeViolations(page);
+
+    // 6. Delete Step 2 Confirmation Dialog (via Hamburger Menu)
+    await page.getByTestId('menu-delete').click();
+    await page.locator('[data-testid^="select-delete-"]').first().click();
     await page.getByTestId('delete-continue-1').click();
     await expect(page.getByTestId('delete-step-2')).toBeVisible();
     await expectZeroAxeViolations(page);
     await page.getByTestId('delete-cancel-2').click();
 
-    // 6. Hamburger Menu Drawer
-    await page.getByTestId('menu-button').click();
-    await expect(page.getByTestId('hamburger-menu')).toBeVisible();
-    await expectZeroAxeViolations(page);
-
     // 7. Import Conflict Resolution Dialog
+    await page.getByTestId('menu-button').click();
     await page.getByTestId('menu-export').click();
     await page.getByTestId('export-passphrase').fill('axe-test-passphrase');
     await page.getByTestId('export-passphrase-confirm').fill('axe-test-passphrase');

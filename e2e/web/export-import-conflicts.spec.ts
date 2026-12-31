@@ -52,9 +52,10 @@ test('encrypted export and vault have zero plaintext, wrong passphrase retry/can
   expect(exportedText).not.toContain('Gmail');
   await page.getByTestId('export-done-button').click();
 
-  // Delete Gmail
-  await page.locator('[data-brand-slug="gmail"]').click();
-  await page.getByTestId('delete-account-button').click();
+  // Delete Gmail via hamburger menu
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-delete').click();
+  await page.getByRole('button', { name: 'Delete Gmail' }).click();
   await page.getByTestId('delete-continue-1').click();
   await page.getByTestId('delete-confirm-checkbox').check();
   await page.getByTestId('delete-confirm-final').click();

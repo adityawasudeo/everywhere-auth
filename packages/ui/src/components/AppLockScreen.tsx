@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useClock } from '../context/ClockContext.js';
 import { usePlatform } from '../context/PlatformContext.js';
 import { useVault } from '../context/VaultContext.js';
-import { LockIcon, ShieldIcon } from './Icons.js';
+import { AppLogo, LockIcon } from './Icons.js';
 
 export function AppLockScreen() {
   const platform = usePlatform();
@@ -97,8 +97,8 @@ export function AppLockScreen() {
         style={{ boxShadow: 'var(--ewa-shadow-modal)' }}
         className="w-full max-w-sm rounded-[20px] border border-border-subtle bg-surface p-7 text-center"
       >
-        <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-subtle text-accent-text">
-          <ShieldIcon className="h-7 w-7" />
+        <div className="mx-auto flex justify-center">
+          <AppLogo size="lg" />
         </div>
         <h1 className="mt-4 text-xl font-semibold text-primary">Everywhere Auth Locked</h1>
         <p className="mt-1 text-xs text-secondary">

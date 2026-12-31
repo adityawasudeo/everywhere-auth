@@ -202,7 +202,6 @@ Map the semantic variables cleanly in CSS so components can use ergonomic Tailwi
 |          ✓ Copied · auto-clears in 30s           |
 |                                                  |
 |   (HOTP only: [ ↻ Generate Next Code ])          |
-|                                     [ 🗑 Delete ] |
 +--------------------------------------------------+
 ```
 
@@ -222,7 +221,6 @@ Map the semantic variables cleanly in CSS so components can use ergonomic Tailwi
 |   [            📋  Copy Code                 ]   |
 |                                                  |
 |   (HOTP only: [ ↻ Generate Next Code ])          |
-|                                     [ 🗑 Delete ] |
 +--------------------------------------------------+
 ```
 
