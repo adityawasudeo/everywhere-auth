@@ -70,12 +70,68 @@ const UI_FORBIDDEN_IMPORTS = [
 
 const UI_FORBIDDEN_PATTERNS = [
   { group: ['@capacitor/*'], message: 'packages/ui must not import @capacitor/*.' },
+  { group: ['node:*'], message: 'packages/ui must not import Node built-ins.' },
+  { group: ['electron/*'], message: 'packages/ui must not import electron.' },
+];
+
+const BROWSER_RESTRICTED_PROPERTIES = [
+  {
+    object: 'window',
+    property: 'localStorage',
+    message: 'Use PlatformAdapter.secureStorage instead of localStorage.',
+  },
+  {
+    object: 'globalThis',
+    property: 'localStorage',
+    message: 'Use PlatformAdapter.secureStorage instead of localStorage.',
+  },
+  {
+    object: 'self',
+    property: 'localStorage',
+    message: 'Use PlatformAdapter.secureStorage instead of localStorage.',
+  },
+  {
+    object: 'window',
+    property: 'sessionStorage',
+    message: 'Use PlatformAdapter.secureStorage instead of sessionStorage.',
+  },
+  {
+    object: 'globalThis',
+    property: 'sessionStorage',
+    message: 'Use PlatformAdapter.secureStorage instead of sessionStorage.',
+  },
+  {
+    object: 'self',
+    property: 'sessionStorage',
+    message: 'Use PlatformAdapter.secureStorage instead of sessionStorage.',
+  },
+  {
+    object: 'window',
+    property: 'fetch',
+    message: 'Offline-first standalone mode forbids network requests.',
+  },
+  {
+    object: 'globalThis',
+    property: 'fetch',
+    message: 'Offline-first standalone mode forbids network requests.',
+  },
+  {
+    object: 'self',
+    property: 'fetch',
+    message: 'Offline-first standalone mode forbids network requests.',
+  },
+  {
+    object: 'navigator',
+    property: 'sendBeacon',
+    message: 'Offline-first standalone mode forbids network beacons.',
+  },
 ];
 
 export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-e2e/**',
       '**/coverage/**',
       '**/node_modules/**',
       'playwright-report/**',
@@ -159,6 +215,21 @@ export default tseslint.config(
           patterns: UI_FORBIDDEN_PATTERNS,
         },
       ],
+    },
+  },
+  {
+    files: ['packages/ui/src/**/*.{ts,tsx,mts,mjs,js}', 'apps/client/src/**/*.{ts,tsx,mts,mjs,js}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'localStorage',
+        'sessionStorage',
+        'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
+        'EventSource',
+      ],
+      'no-restricted-properties': ['error', ...BROWSER_RESTRICTED_PROPERTIES],
     },
   },
   eslintConfigPrettier

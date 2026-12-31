@@ -1,22 +1,31 @@
-import { createMockPlatformAdapter } from '@everywhere-auth/platform';
 import { App, PlatformProvider } from '@everywhere-auth/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createWebAdapter } from './adapters/web-adapter.js';
 import './styles.css';
+import { installTestBridge } from './test-bridge.js';
+import { createCryptoWorkerClient } from './workers/crypto-client.js';
 
-const adapter = createMockPlatformAdapter({
-  capabilities: { platform: 'web' },
-});
+const cryptoWorker = createCryptoWorkerClient();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Root element #root not found');
 }
 
+const testHarness = import.meta.env.VITE_ENABLE_TEST_BRIDGE === 'true' ? installTestBridge() : null;
+
+const adapter = testHarness ? testHarness.adapter : createWebAdapter();
+
 createRoot(rootElement).render(
   <StrictMode>
     <PlatformProvider adapter={adapter}>
-      <App />
+      <App
+        clock={testHarness?.clock}
+        clockSubscription={testHarness?.clockSubscription}
+        cryptoWorker={cryptoWorker}
+        initialThemePreference={testHarness?.initialThemePreference}
+      />
     </PlatformProvider>
   </StrictMode>
 );

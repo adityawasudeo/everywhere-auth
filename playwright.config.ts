@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      'pnpm --filter @everywhere-auth/client build && pnpm --filter @everywhere-auth/client preview',
+      'VITE_ENABLE_TEST_BRIDGE=true pnpm --filter @everywhere-auth/client exec vite build --outDir dist-e2e && pnpm --filter @everywhere-auth/client exec vite preview --host 127.0.0.1 --port 4173 --outDir dist-e2e',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
   },

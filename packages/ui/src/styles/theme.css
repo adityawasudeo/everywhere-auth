@@ -1,0 +1,139 @@
+:root,
+[data-theme='light'] {
+  --ewa-bg-canvas: #f8fafc;
+  --ewa-bg-surface: #ffffff;
+  --ewa-bg-surface-subtle: #f1f5f9;
+  --ewa-bg-surface-hover: #e2e8f0;
+  --ewa-bg-overlay: rgba(15, 23, 42, 0.5);
+  --ewa-border-subtle: #e2e8f0;
+  --ewa-border-strong: #cbd5e1;
+  --ewa-tile-ring: rgba(15, 23, 42, 0.1);
+  --ewa-text-primary: #0f172a;
+  --ewa-text-secondary: #475569;
+  --ewa-text-muted: #64748b;
+  --ewa-accent-primary: #2563eb;
+  --ewa-accent-hover: #1d4ed8;
+  --ewa-accent-fg: #ffffff;
+  --ewa-accent-subtle: #eff6ff;
+  --ewa-accent-text: #1d4ed8;
+  --ewa-danger-primary: #dc2626;
+  --ewa-danger-hover: #b91c1c;
+  --ewa-danger-fg: #ffffff;
+  --ewa-danger-subtle: #fef2f2;
+  --ewa-danger-border: #fecaca;
+  --ewa-danger-text: #b91c1c;
+  --ewa-warning-primary: #d97706;
+  --ewa-warning-subtle: #fffbeb;
+  --ewa-warning-text: #b45309;
+  --ewa-success-primary: #15803d;
+  --ewa-success-subtle: #f0fdf4;
+  --ewa-success-text: #15803d;
+  --ewa-focus-ring: #2563eb;
+  --ewa-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --ewa-shadow-card-hover: 0 10px 24px -6px rgba(15, 23, 42, 0.14);
+  --ewa-shadow-modal: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
+}
+
+[data-theme='dark'] {
+  --ewa-bg-canvas: #0b0f17;
+  --ewa-bg-surface: #131a26;
+  --ewa-bg-surface-subtle: #1c2536;
+  --ewa-bg-surface-hover: #263248;
+  --ewa-bg-overlay: rgba(2, 6, 23, 0.72);
+  --ewa-border-subtle: #222e42;
+  --ewa-border-strong: #334155;
+  --ewa-tile-ring: rgba(255, 255, 255, 0.16);
+  --ewa-text-primary: #f8fafc;
+  --ewa-text-secondary: #cbd5e1;
+  --ewa-text-muted: #94a3b8;
+  --ewa-accent-primary: #2563eb;
+  --ewa-accent-hover: #1d4ed8;
+  --ewa-accent-fg: #ffffff;
+  --ewa-accent-subtle: rgba(59, 130, 246, 0.16);
+  --ewa-accent-text: #93c5fd;
+  --ewa-danger-primary: #dc2626;
+  --ewa-danger-hover: #b91c1c;
+  --ewa-danger-fg: #ffffff;
+  --ewa-danger-subtle: rgba(220, 38, 38, 0.16);
+  --ewa-danger-border: rgba(248, 113, 113, 0.35);
+  --ewa-danger-text: #fca5a5;
+  --ewa-warning-primary: #f59e0b;
+  --ewa-warning-subtle: rgba(245, 158, 11, 0.16);
+  --ewa-warning-text: #fcd34d;
+  --ewa-success-primary: #15803d;
+  --ewa-success-subtle: rgba(34, 197, 94, 0.16);
+  --ewa-success-text: #86efac;
+  --ewa-focus-ring: #60a5fa;
+  --ewa-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ewa-shadow-card-hover: 0 10px 24px -4px rgba(0, 0, 0, 0.55);
+  --ewa-shadow-modal: 0 24px 64px -12px rgba(0, 0, 0, 0.72);
+}
+
+@theme inline {
+  --color-canvas: var(--ewa-bg-canvas);
+  --color-surface: var(--ewa-bg-surface);
+  --color-subtle: var(--ewa-bg-surface-subtle);
+  --color-subtle-hover: var(--ewa-bg-surface-hover);
+  --color-overlay: var(--ewa-bg-overlay);
+  --color-border-subtle: var(--ewa-border-subtle);
+  --color-border-strong: var(--ewa-border-strong);
+  --color-primary: var(--ewa-text-primary);
+  --color-secondary: var(--ewa-text-secondary);
+  --color-muted: var(--ewa-text-muted);
+  --color-accent: var(--ewa-accent-primary);
+  --color-accent-hover: var(--ewa-accent-hover);
+  --color-accent-fg: var(--ewa-accent-fg);
+  --color-accent-subtle: var(--ewa-accent-subtle);
+  --color-accent-text: var(--ewa-accent-text);
+  --color-danger: var(--ewa-danger-primary);
+  --color-danger-hover: var(--ewa-danger-hover);
+  --color-danger-fg: var(--ewa-danger-fg);
+  --color-danger-subtle: var(--ewa-danger-subtle);
+  --color-danger-border: var(--ewa-danger-border);
+  --color-danger-text: var(--ewa-danger-text);
+  --color-warning: var(--ewa-warning-primary);
+  --color-warning-subtle: var(--ewa-warning-subtle);
+  --color-warning-text: var(--ewa-warning-text);
+  --color-success: var(--ewa-success-primary);
+  --color-success-subtle: var(--ewa-success-subtle);
+  --color-success-text: var(--ewa-success-text);
+  --color-focus: var(--ewa-focus-ring);
+}
+
+@layer base {
+  body {
+    background-color: var(--ewa-bg-canvas);
+    color: var(--ewa-text-primary);
+    font-family:
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ewa-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.ewa-account-tile {
+  box-shadow:
+    inset 0 0 0 1px var(--ewa-tile-ring),
+    var(--ewa-shadow-card);
+}
+
+.ewa-account-tile:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--ewa-tile-ring),
+    var(--ewa-shadow-card-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
