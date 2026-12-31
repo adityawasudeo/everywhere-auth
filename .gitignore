@@ -155,3 +155,17 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# OS
+.DS_Store
+
+# Playwright
+playwright-report/
+test-results/
+
+# Desktop / Mobile build artifacts
+apps/desktop/release/
+apps/mobile/ios/App/Pods/
+apps/mobile/android/.gradle/
+apps/mobile/android/app/build/
+

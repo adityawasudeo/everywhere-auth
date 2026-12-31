@@ -1,0 +1,64 @@
+export type PlatformKind = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'web';
+
+export interface PlatformCapabilities {
+  platform: PlatformKind;
+  hasLiveQrScanner: boolean;
+  hasBiometrics: boolean;
+  supportsClipboardAutoClear: boolean;
+}
+
+export interface ClockProvider {
+  /** Returns current Unix epoch time in milliseconds */
+  now(): number;
+}
+
+export interface SecureStorageAdapter {
+  getSecret(key: string): Promise<string | null>;
+  setSecret(key: string, value: string): Promise<void>;
+  deleteSecret(key: string): Promise<void>;
+  clearAll(): Promise<void>;
+}
+
+export interface VaultStorageAdapter {
+  readEncryptedVault(): Promise<Uint8Array | null>;
+  writeEncryptedVault(data: Uint8Array): Promise<void>;
+  deleteVault(): Promise<void>;
+}
+
+export interface PickedFile {
+  name: string;
+  data: Uint8Array;
+}
+
+export interface FileIOAdapter {
+  saveFile(filename: string, data: Uint8Array, mimeType: string): Promise<boolean>;
+  pickFile(extensions: string[]): Promise<PickedFile | null>;
+}
+
+export type CameraPermissionStatus = 'granted' | 'denied' | 'prompt';
+
+export interface CameraScannerAdapter {
+  checkPermission(): Promise<CameraPermissionStatus>;
+  /** Resolves raw QR payload string, or null if user cancels */
+  scanQrCode(): Promise<string | null>;
+}
+
+export interface ClipboardAdapter {
+  copySensitive(text: string, autoClearMs?: number): Promise<void>;
+}
+
+export interface BiometricAuthAdapter {
+  isAvailable(): Promise<boolean>;
+  authenticate(reason: string): Promise<boolean>;
+}
+
+export interface PlatformAdapter {
+  capabilities: PlatformCapabilities;
+  secureStorage: SecureStorageAdapter;
+  vaultStorage: VaultStorageAdapter;
+  fileIO: FileIOAdapter;
+  camera: CameraScannerAdapter;
+  clipboard: ClipboardAdapter;
+  biometrics: BiometricAuthAdapter;
+  clock: ClockProvider;
+}
