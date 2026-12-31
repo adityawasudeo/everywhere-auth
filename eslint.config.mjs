@@ -16,6 +16,16 @@ const CORE_FORBIDDEN_IMPORTS = [
   { name: 'node:path', message: 'packages/core must not import Node path.' },
   { name: 'child_process', message: 'packages/core must not import Node child_process.' },
   { name: 'node:child_process', message: 'packages/core must not import Node child_process.' },
+  { name: 'crypto', message: 'packages/core must use Web Crypto API, not Node crypto.' },
+  { name: 'buffer', message: 'packages/core must not import Node buffer.' },
+  { name: 'os', message: 'packages/core must not import Node os.' },
+  { name: 'http', message: 'packages/core must not import Node http.' },
+  { name: 'https', message: 'packages/core must not import Node https.' },
+  { name: 'net', message: 'packages/core must not import Node net.' },
+  { name: 'tls', message: 'packages/core must not import Node tls.' },
+  { name: 'url', message: 'packages/core must use standard URL, not Node url.' },
+  { name: 'util', message: 'packages/core must not import Node util.' },
+  { name: 'stream', message: 'packages/core must not import Node stream.' },
   { name: '@everywhere-auth/ui', message: 'packages/core must not import @everywhere-auth/ui.' },
 ];
 
@@ -23,6 +33,7 @@ const CORE_FORBIDDEN_PATTERNS = [
   { group: ['@capacitor/*'], message: 'packages/core must not import @capacitor/*.' },
   { group: ['react/*'], message: 'packages/core must not import react.' },
   { group: ['react-dom/*'], message: 'packages/core must not import react-dom.' },
+  { group: ['node:*'], message: 'packages/core must not import Node built-ins.' },
 ];
 
 const PLATFORM_FORBIDDEN_IMPORTS = [
@@ -115,6 +126,13 @@ export default tseslint.config(
         'localStorage',
         'sessionStorage',
         'navigator',
+        'Buffer',
+        'process',
+        'btoa',
+        'atob',
+        'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
       ],
     },
   },
