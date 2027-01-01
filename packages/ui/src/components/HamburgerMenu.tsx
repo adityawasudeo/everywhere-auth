@@ -52,7 +52,7 @@ export function HamburgerMenu({
         aria-label="Navigation menu"
         data-testid="hamburger-menu"
         style={{ boxShadow: 'var(--ewa-shadow-modal)' }}
-        className="flex h-full w-72 max-w-[85vw] flex-col justify-between border-r border-border-subtle bg-surface p-5 text-primary"
+        className="flex h-full w-72 max-w-[85vw] flex-col justify-between border-r border-border-subtle bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] text-primary"
       >
         <div>
           <div className="flex items-center justify-between border-b border-border-subtle pb-4">

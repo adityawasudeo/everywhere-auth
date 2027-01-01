@@ -9,5 +9,7 @@ playwright-report
 test-results
 .turbo
 .pnpm-store
+apps/mobile/ios
+apps/mobile/android
 *.md
 

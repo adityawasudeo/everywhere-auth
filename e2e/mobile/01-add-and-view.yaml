@@ -1,0 +1,19 @@
+appId: com.everywhereauth.mobile
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Add'
+- assertVisible: 'Scan 2FA QR Code'
+- tapOn: 'Enter key manually'
+- tapOn: 'Service / Issuer'
+- inputText: 'GitHub'
+- tapOn: 'Account ID'
+- inputText: 'alice@example.com'
+- tapOn: 'Secret Key (Base32)'
+- inputText: 'JBSWY3DPEHPK3PXP'
+- assertVisible: 'Live Code Preview'
+- tapOn: 'Add Account'
+- assertVisible: 'GitHub'
+- tapOn: 'GitHub'
+- assertVisible: 'Copy Code'
+- tapOn: 'Copy Code'

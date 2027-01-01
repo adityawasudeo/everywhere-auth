@@ -167,7 +167,12 @@ test-results/
 # Desktop / Mobile build artifacts
 apps/desktop/client-dist/
 apps/desktop/release/
+apps/mobile/ios/App/App/public/
 apps/mobile/ios/App/Pods/
+apps/mobile/ios/DerivedData/
 apps/mobile/android/.gradle/
 apps/mobile/android/app/build/
+apps/mobile/android/app/src/main/assets/public/
+apps/mobile/android/build/
+apps/mobile/android/local.properties
 

@@ -174,6 +174,8 @@ export default tseslint.config(
       'test-results/**',
       '.turbo/**',
       '.pnpm-store/**',
+      'apps/mobile/ios/**',
+      'apps/mobile/android/**',
     ],
   },
   js.configs.recommended,
@@ -282,6 +284,15 @@ export default tseslint.config(
   },
   {
     files: ['apps/desktop/**/*.{ts,mts,mjs,js}'],
+    languageOptions: {
+      globals: {
+        ...globals.es2022,
+        ...globals.node,
+      },
+    },
+  },
+  {
+    files: ['apps/mobile/**/*.{ts,mts,mjs,js}'],
     languageOptions: {
       globals: {
         ...globals.es2022,

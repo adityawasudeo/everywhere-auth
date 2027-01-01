@@ -32,7 +32,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
         : 'text-accent-text';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 sm:bottom-5">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 sm:bottom-5">
       <div
         role="status"
         aria-live="polite"

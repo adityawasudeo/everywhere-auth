@@ -32,7 +32,10 @@ export function Modal({
       ? 'items-end sm:items-center justify-center p-0 sm:p-4'
       : 'items-center justify-center p-4';
 
-  const panelRadius = variant === 'sheet' ? 'rounded-t-3xl sm:rounded-[20px]' : 'rounded-[20px]';
+  const panelRadius =
+    variant === 'sheet'
+      ? 'rounded-t-3xl pb-[env(safe-area-inset-bottom)] sm:rounded-[20px] sm:pb-0'
+      : 'rounded-[20px]';
 
   return (
     <div

@@ -325,11 +325,11 @@ export function ExportModal({ isOpen, onClose, onExported }: ExportModalProps) {
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong bg-subtle px-4 text-sm font-medium text-primary hover:bg-subtle-hover"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border-strong bg-subtle px-4 text-sm font-medium text-primary hover:bg-subtle-hover"
               >
                 Cancel
               </button>
@@ -337,9 +337,9 @@ export function ExportModal({ isOpen, onClose, onExported }: ExportModalProps) {
                 type="submit"
                 disabled={isExporting || !validPassphrase || !matches}
                 data-testid="export-submit"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-50"
               >
-                <DownloadIcon className="h-4 w-4" />
+                <DownloadIcon className="h-4 w-4 shrink-0" />
                 <span>{isExporting ? 'Encrypting...' : 'Encrypt & Download (.ewa)'}</span>
               </button>
             </div>

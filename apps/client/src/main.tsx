@@ -1,3 +1,4 @@
+import type { PlatformAdapter } from '@everywhere-auth/platform';
 import { App, PlatformProvider } from '@everywhere-auth/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,21 +17,50 @@ if (!rootElement) {
 
 const testHarness = import.meta.env.VITE_ENABLE_TEST_BRIDGE === 'true' ? installTestBridge() : null;
 
-const adapter = testHarness
-  ? testHarness.adapter
-  : isElectronRuntime()
-    ? createElectronAdapter()
-    : createWebAdapter();
+function isCapacitorNativeRuntime(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform() === true;
+}
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <PlatformProvider adapter={adapter}>
-      <App
-        clock={testHarness?.clock}
-        clockSubscription={testHarness?.clockSubscription}
-        cryptoWorker={cryptoWorker}
-        initialThemePreference={testHarness?.initialThemePreference}
-      />
-    </PlatformProvider>
-  </StrictMode>
-);
+async function resolvePlatformAdapter(): Promise<PlatformAdapter> {
+  if (testHarness) {
+    return testHarness.adapter;
+  }
+  if (isElectronRuntime()) {
+    return createElectronAdapter();
+  }
+  if (isCapacitorNativeRuntime()) {
+    const { createCapacitorAdapter } = await import('./adapters/capacitor-adapter.js');
+    return createCapacitorAdapter();
+  }
+  return createWebAdapter();
+}
+
+async function bootstrap(): Promise<void> {
+  const adapter = await resolvePlatformAdapter();
+  createRoot(rootElement!).render(
+    <StrictMode>
+      <PlatformProvider adapter={adapter}>
+        <App
+          clock={testHarness?.clock}
+          clockSubscription={testHarness?.clockSubscription}
+          cryptoWorker={cryptoWorker}
+          initialThemePreference={testHarness?.initialThemePreference}
+        />
+      </PlatformProvider>
+    </StrictMode>
+  );
+}
+
+bootstrap().catch((err: unknown) => {
+  const message = err instanceof Error ? err.message : String(err);
+  const banner = document.createElement('div');
+  banner.setAttribute('role', 'alert');
+  banner.style.padding = '16px';
+  banner.style.fontFamily = 'system-ui, sans-serif';
+  banner.textContent = `Failed to initialize Everywhere Auth: ${message}`;
+  rootElement.replaceChildren(banner);
+});

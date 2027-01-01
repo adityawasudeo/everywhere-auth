@@ -1,0 +1,19 @@
+appId: com.everywhereauth.mobile
+---
+- launchApp
+- tapOn: 'Open menu'
+- tapOn: 'Export Credentials (.ewa)'
+- tapOn: 'Backup Passphrase'
+- inputText: 'StrongPassphrase!2026'
+- tapOn: 'Confirm Passphrase'
+- inputText: 'StrongPassphrase!2026'
+- tapOn: 'Encrypt & Download (.ewa)'
+# Dismiss native Share Sheet (Android uses back; on iOS dismiss the sheet manually or via swipe)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- tapOn: 'Open menu'
+- tapOn: 'Import Accounts (.ewa)'
+- assertVisible: 'Choose Backup File (.ewa)'
