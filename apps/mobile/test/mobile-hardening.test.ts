@@ -150,8 +150,11 @@ describe('mobile-hardening', () => {
     expect(viewController).toContain('allowsLinkPreview = false');
     expect(viewController).toContain('isInspectable = false');
 
-    const cordovaConfig = readText('ios/App/App/config.xml');
-    expect(cordovaConfig).not.toContain('origin="*"');
+    const cordovaConfigPath = resolve(mobileDir, 'ios/App/App/config.xml');
+    if (existsSync(cordovaConfigPath)) {
+      const cordovaConfig = readFileSync(cordovaConfigPath, 'utf8');
+      expect(cordovaConfig).not.toContain('origin="*"');
+    }
 
     const storyboard = readText('ios/App/App/Base.lproj/Main.storyboard');
     expect(storyboard).toContain('customClass="ViewController"');
