@@ -203,7 +203,8 @@ export function ConflictDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong bg-subtle px-4 text-sm font-medium text-primary hover:bg-subtle-hover"
+          disabled={isCommitting}
+          className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong bg-subtle px-4 text-sm font-medium text-primary hover:bg-subtle-hover disabled:opacity-50"
         >
           Cancel
         </button>

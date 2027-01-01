@@ -18,6 +18,7 @@ export interface MockPlatformControls {
   setNextPickedFile(file: PickedFile | null): void;
   setCameraPermission(status: CameraPermissionStatus): void;
   setNextQrScanResult(result: string | null): void;
+  setQrScanQueue(results: Array<string | null>): void;
   getLastCopiedText(): string | null;
   setBiometricsAvailable(available: boolean): void;
   setNextBiometricResult(result: boolean): void;
@@ -53,7 +54,7 @@ export function createMockPlatformAdapter(
   let lastSavedFile: SavedFileRecord | null = null;
   let nextPickedFile: PickedFile | null = null;
   let cameraPermission: CameraPermissionStatus = 'prompt';
-  let nextQrScanResult: string | null = null;
+  let qrScanQueue: Array<string | null> = [];
   let lastCopiedText: string | null = null;
   let biometricsAvailable = capabilities.hasBiometrics;
   let nextBiometricResult = false;
@@ -112,9 +113,7 @@ export function createMockPlatformAdapter(
         return cameraPermission;
       },
       async scanQrCode(): Promise<string | null> {
-        const result = nextQrScanResult;
-        nextQrScanResult = null;
-        return result;
+        return qrScanQueue.length > 0 ? (qrScanQueue.shift() ?? null) : null;
       },
     },
     clipboard: {
@@ -153,7 +152,10 @@ export function createMockPlatformAdapter(
         cameraPermission = status;
       },
       setNextQrScanResult(result: string | null): void {
-        nextQrScanResult = result;
+        qrScanQueue = result === null ? [] : [result];
+      },
+      setQrScanQueue(results: Array<string | null>): void {
+        qrScanQueue = [...results];
       },
       getLastCopiedText(): string | null {
         return lastCopiedText;

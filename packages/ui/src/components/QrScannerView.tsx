@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { parseOtpAuthUri, type ParsedOtpAuthUri } from '@everywhere-auth/core';
+import {
+  isOtpAuthMigrationUri,
+  parseOtpAuthUri,
+  type ParsedOtpAuthUri,
+} from '@everywhere-auth/core';
 import type { CameraPermissionStatus } from '@everywhere-auth/platform';
 import { usePlatform } from '../context/PlatformContext.js';
 import { AlertIcon, CloseIcon, QrCodeIcon } from './Icons.js';
 
 export interface QrScannerViewProps {
   onScanned: (parsed: ParsedOtpAuthUri) => void;
+  onMigrationScanned?: (rawUri: string) => void;
   onEnterManually: () => void;
   onClose: () => void;
 }
 
-export function QrScannerView({ onScanned, onEnterManually, onClose }: QrScannerViewProps) {
+export function QrScannerView({
+  onScanned,
+  onMigrationScanned,
+  onEnterManually,
+  onClose,
+}: QrScannerViewProps) {
   const platform = usePlatform();
   const [permission, setPermission] = useState<CameraPermissionStatus>('prompt');
   const [isScanning, setIsScanning] = useState(false);
@@ -53,6 +63,11 @@ export function QrScannerView({ onScanned, onEnterManually, onClose }: QrScanner
         } else {
           setError('No QR code was detected. Try again or enter your key manually.');
         }
+        return;
+      }
+
+      if (isOtpAuthMigrationUri(raw) && onMigrationScanned) {
+        onMigrationScanned(raw);
         return;
       }
 

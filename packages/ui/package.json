@@ -1,6 +1,6 @@
 {
   "name": "@everywhere-auth/ui",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,7 +10,8 @@
     "@everywhere-auth/core": "workspace:*",
     "@everywhere-auth/platform": "workspace:*",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "uqr": "^0.1.2"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.0",

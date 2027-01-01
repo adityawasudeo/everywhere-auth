@@ -1,4 +1,6 @@
 export { App, type AppProps } from './App.js';
+export { QrCodeSvg, type QrCodeSvgProps } from './components/QrCodeSvg.js';
+export { QrTransferModal, type QrTransferModalProps } from './components/QrTransferModal.js';
 export {
   PlatformProvider,
   usePlatform,

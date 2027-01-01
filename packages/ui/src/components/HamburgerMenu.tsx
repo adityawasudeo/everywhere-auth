@@ -2,13 +2,22 @@ import { useRef } from 'react';
 import { useTheme, type ThemePreference } from '../context/ThemeContext.js';
 import { useVault } from '../context/VaultContext.js';
 import { useFocusTrap } from '../hooks/useFocusTrap.js';
-import { AppLogo, CloseIcon, DownloadIcon, LockIcon, TrashIcon, UploadIcon } from './Icons.js';
+import {
+  AppLogo,
+  CloseIcon,
+  DownloadIcon,
+  LockIcon,
+  QrCodeIcon,
+  TrashIcon,
+  UploadIcon,
+} from './Icons.js';
 
 export interface HamburgerMenuProps {
   isOpen: boolean;
   onClose: () => void;
   onExport: () => void;
   onImport: () => void;
+  onQrTransfer: () => void;
   onDeleteAccounts: () => void;
   onSecurity: () => void;
 }
@@ -24,6 +33,7 @@ export function HamburgerMenu({
   onClose,
   onExport,
   onImport,
+  onQrTransfer,
   onDeleteAccounts,
   onSecurity,
 }: HamburgerMenuProps) {
@@ -98,6 +108,19 @@ export function HamburgerMenu({
             >
               <UploadIcon className="h-4 w-4 text-secondary" />
               <span>Import Accounts (.ewa)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onQrTransfer();
+              }}
+              data-testid="menu-qr-transfer"
+              className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-primary hover:bg-subtle"
+            >
+              <QrCodeIcon className="h-4 w-4 text-secondary" />
+              <span>Transfer via QR (Bulk)</span>
             </button>
 
             <button

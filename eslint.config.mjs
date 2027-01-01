@@ -240,7 +240,16 @@ export default tseslint.config(
           patterns: PLATFORM_FORBIDDEN_PATTERNS,
         },
       ],
-      'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'sessionStorage'],
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'localStorage',
+        'sessionStorage',
+        'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
+      ],
     },
   },
   {

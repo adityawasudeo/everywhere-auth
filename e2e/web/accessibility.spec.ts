@@ -10,6 +10,7 @@ async function expectZeroAxeViolations(page: Page) {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`WCAG AA zero violations across key views in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`/?mode=desktop&clock=1700000000000&theme=${theme}`);
     await expect(page.getByTestId('empty-state')).toBeVisible();
 
@@ -87,7 +88,20 @@ for (const theme of ['light', 'dark'] as const) {
     await expectZeroAxeViolations(page);
     await page.keyboard.press('Escape');
 
-    // 8. App Lock Screen
+    // 8. QR Transfer Modal (Send & Receive)
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('menu-qr-transfer').click();
+    await expect(page.getByTestId('qr-transfer-modal')).toBeVisible();
+    await expectZeroAxeViolations(page);
+    await page.getByTestId('qr-generate-button').click();
+    await expect(page.getByTestId('qr-transfer-svg')).toBeVisible();
+    await expectZeroAxeViolations(page);
+    await page.getByTestId('qr-tab-receive').click();
+    await expect(page.getByTestId('qr-receive-input')).toBeVisible();
+    await expectZeroAxeViolations(page);
+    await page.keyboard.press('Escape');
+
+    // 9. App Lock Screen
     await page.getByTestId('menu-button').click();
     await page.getByTestId('menu-security').click();
     await page.getByTestId('setup-pin-input').fill('2468');
@@ -97,7 +111,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('app-lock-screen')).toBeVisible();
     await expectZeroAxeViolations(page);
 
-    // 9. Mobile QR Scanner View
+    // 10. Mobile QR Scanner View
     await page.goto(`/?mode=mobile&clock=1700000000000&theme=${theme}`);
     await page.getByTestId('add-account-button').click();
     await expect(page.getByTestId('qr-scanner-view')).toBeVisible();

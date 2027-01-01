@@ -104,6 +104,12 @@ describe('createMockPlatformAdapter', () => {
     );
     expect(await adapter.camera.scanQrCode()).toBeNull();
 
+    adapter.mockControls.setQrScanQueue(['frame-1', 'frame-2', null]);
+    expect(await adapter.camera.scanQrCode()).toBe('frame-1');
+    expect(await adapter.camera.scanQrCode()).toBe('frame-2');
+    expect(await adapter.camera.scanQrCode()).toBeNull();
+    expect(await adapter.camera.scanQrCode()).toBeNull();
+
     expect(adapter.mockControls.getLastCopiedText()).toBeNull();
     await adapter.clipboard.copySensitive('123456', 30000);
     expect(adapter.mockControls.getLastCopiedText()).toBe('123456');

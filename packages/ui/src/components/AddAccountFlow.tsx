@@ -10,9 +10,15 @@ export interface AddAccountFlowProps {
   isOpen: boolean;
   onClose: () => void;
   onAdded: (displayName: string) => void;
+  onMigrationScanned?: (rawUri: string) => void;
 }
 
-export function AddAccountFlow({ isOpen, onClose, onAdded }: AddAccountFlowProps) {
+export function AddAccountFlow({
+  isOpen,
+  onClose,
+  onAdded,
+  onMigrationScanned,
+}: AddAccountFlowProps) {
   const { capabilities } = usePlatform();
   const { addAccount } = useVault();
 
@@ -52,6 +58,7 @@ export function AddAccountFlow({ isOpen, onClose, onAdded }: AddAccountFlowProps
             setScannedData(parsed);
             setMode('manual');
           }}
+          onMigrationScanned={onMigrationScanned}
           onEnterManually={() => {
             setScannedData(null);
             setMode('manual');

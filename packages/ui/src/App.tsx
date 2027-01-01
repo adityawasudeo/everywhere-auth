@@ -10,6 +10,7 @@ import { DeleteFlow } from './components/DeleteFlow.js';
 import { ExportModal } from './components/ExportModal.js';
 import { HamburgerMenu } from './components/HamburgerMenu.js';
 import { ImportModal } from './components/ImportModal.js';
+import { QrTransferModal } from './components/QrTransferModal.js';
 import { SecuritySettingsModal } from './components/SecuritySettingsModal.js';
 import { Toast, type ToastMessage } from './components/Toast.js';
 import { ClockProviderWrapper, type ClockSubscription } from './context/ClockContext.js';
@@ -44,6 +45,9 @@ function WorkspaceShell() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isQrTransferOpen, setIsQrTransferOpen] = useState(false);
+  const [qrTransferInitialTab, setQrTransferInitialTab] = useState<'send' | 'receive'>('send');
+  const [qrTransferInitialPayload, setQrTransferInitialPayload] = useState<string | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -62,6 +66,9 @@ function WorkspaceShell() {
       setIsMenuOpen(false);
       setIsExportOpen(false);
       setIsImportOpen(false);
+      setIsQrTransferOpen(false);
+      setQrTransferInitialTab('send');
+      setQrTransferInitialPayload(null);
       setIsDeleteOpen(false);
       setIsSecurityOpen(false);
       setToast(null);
@@ -137,6 +144,12 @@ function WorkspaceShell() {
           isOpen={true}
           onClose={() => setIsAddOpen(false)}
           onAdded={(name) => showToast(`Added "${name}"`)}
+          onMigrationScanned={(rawUri) => {
+            setIsAddOpen(false);
+            setQrTransferInitialTab('receive');
+            setQrTransferInitialPayload(rawUri);
+            setIsQrTransferOpen(true);
+          }}
         />
       )}
 
@@ -145,6 +158,11 @@ function WorkspaceShell() {
         onClose={() => setIsMenuOpen(false)}
         onExport={() => setIsExportOpen(true)}
         onImport={() => setIsImportOpen(true)}
+        onQrTransfer={() => {
+          setQrTransferInitialTab('send');
+          setQrTransferInitialPayload(null);
+          setIsQrTransferOpen(true);
+        }}
         onDeleteAccounts={() => setIsDeleteOpen(true)}
         onSecurity={() => setIsSecurityOpen(true)}
       />
@@ -156,6 +174,21 @@ function WorkspaceShell() {
           isOpen={true}
           onClose={() => setIsImportOpen(false)}
           onImported={(summary) => showToast(formatImportSummaryToast(summary))}
+        />
+      )}
+
+      {isQrTransferOpen && (
+        <QrTransferModal
+          isOpen={true}
+          initialTab={qrTransferInitialTab}
+          initialPayload={qrTransferInitialPayload}
+          onConsumeInitialPayload={() => setQrTransferInitialPayload(null)}
+          onClose={() => {
+            setIsQrTransferOpen(false);
+            setQrTransferInitialPayload(null);
+          }}
+          onImported={(summary) => showToast(formatImportSummaryToast(summary))}
+          onNotify={(msg) => showToast(msg)}
         />
       )}
 

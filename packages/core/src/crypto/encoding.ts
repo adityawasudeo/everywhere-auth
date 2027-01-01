@@ -97,6 +97,47 @@ export function base64ToBytes(base64: string): Uint8Array {
   return out;
 }
 
+const BASE64URL_REGEX = /^[A-Za-z0-9_-]*={0,2}$/;
+
+/** Encode bytes into unpadded RFC 4648 §5 Base64URL (`A-Za-z0-9-_`). */
+export function bytesToBase64Url(bytes: Uint8Array): string {
+  if (bytes.length === 0) {
+    return '';
+  }
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * Decode unpadded (or properly padded) RFC 4648 §5 Base64URL into bytes,
+ * rejecting whitespace, invalid chars, and non-canonical trailing bits.
+ */
+export function base64UrlToBytes(input: string): Uint8Array {
+  if (input.length === 0) {
+    return new Uint8Array(0);
+  }
+  if (!BASE64URL_REGEX.test(input)) {
+    throw new VaultCryptoError('Invalid Base64URL character or format');
+  }
+
+  const eqIdx = input.indexOf('=');
+  if (eqIdx !== -1 && input.length % 4 !== 0) {
+    throw new VaultCryptoError('Malformed padded Base64URL length');
+  }
+
+  const unpadded = eqIdx === -1 ? input : input.slice(0, eqIdx);
+  const rem = unpadded.length % 4;
+  if (rem === 1) {
+    throw new VaultCryptoError('Malformed Base64URL length');
+  }
+
+  const paddedStandard = unpadded
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+    .padEnd(unpadded.length + ((4 - rem) % 4), '=');
+
+  return base64ToBytes(paddedStandard);
+}
+
 /** Encode a UTF-8 string into bytes. */
 export function utf8ToBytes(text: string): Uint8Array {
   return textEncoder.encode(text);

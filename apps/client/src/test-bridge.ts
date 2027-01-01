@@ -11,6 +11,7 @@ export interface EwaTestBridge {
   advanceClock(deltaMs: number): void;
   getClockNow(): number;
   setNextQrScanResult(uri: string | null): void;
+  setQrScanQueue(results: Array<string | null>): void;
   setCameraPermission(status: CameraPermissionStatus): void;
   setNextPickedFile(name: string, bytes: number[]): void;
   getLastSavedFile(): { filename: string; bytes: number[]; mimeType: string } | null;
@@ -87,6 +88,9 @@ export function installTestBridge(): TestHarnessBootstrap {
     },
     setNextQrScanResult(uri: string | null) {
       adapter.mockControls.setNextQrScanResult(uri);
+    },
+    setQrScanQueue(results: Array<string | null>) {
+      adapter.mockControls.setQrScanQueue(results);
     },
     setCameraPermission(status: CameraPermissionStatus) {
       adapter.mockControls.setCameraPermission(status);

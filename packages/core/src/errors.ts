@@ -1,6 +1,8 @@
 export type CoreErrorCode =
   | 'INVALID_BASE32'
   | 'INVALID_OTPAUTH_URI'
+  | 'INVALID_MIGRATION_URI'
+  | 'INVALID_QR_TRANSFER_FRAME'
   | 'INVALID_OTP_PARAMS'
   | 'VAULT_CRYPTO_ERROR'
   | 'INVALID_PASSPHRASE_OR_CORRUPT_FILE'
@@ -34,6 +36,18 @@ export class InvalidBase32Error extends CoreError {
 export class InvalidOtpAuthUriError extends CoreError {
   constructor(message: string, options?: { cause?: unknown }) {
     super('INVALID_OTPAUTH_URI', message, options);
+  }
+}
+
+export class InvalidMigrationUriError extends CoreError {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super('INVALID_MIGRATION_URI', message, options);
+  }
+}
+
+export class InvalidQrTransferFrameError extends CoreError {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super('INVALID_QR_TRANSFER_FRAME', message, options);
   }
 }
 

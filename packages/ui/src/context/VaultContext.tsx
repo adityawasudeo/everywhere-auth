@@ -19,6 +19,7 @@ import {
   type AccountRecord,
   type ConflictResolutionAction,
   type CreateAccountInput,
+  type ExportedAccountRecord,
   type ImportAnalysis,
   type ImportSummary,
   type PinHashRecord,
@@ -76,6 +77,7 @@ export interface VaultContextValue {
   incrementHotpCounter(id: string): Promise<AccountRecord>;
   exportEncrypted(passphrase: string): Promise<Uint8Array>;
   previewImport(ewaBytes: Uint8Array, passphrase: string): Promise<ImportAnalysis>;
+  previewDirectImport(importedAccounts: readonly ExportedAccountRecord[]): ImportAnalysis;
   commitImport(
     analysis: ImportAnalysis,
     resolutions: ReadonlyMap<number, ConflictResolutionAction>
@@ -378,6 +380,17 @@ export function VaultProvider({
     [vaultService, cryptoWorker]
   );
 
+  const previewDirectImport = useCallback(
+    (importedAccounts: readonly ExportedAccountRecord[]) => {
+      if (!vaultService.isUnlocked()) {
+        throw new VaultLockedError();
+      }
+      const activeAccounts = vaultService.listAccounts({ sortBy: 'displayName' });
+      return analyzeImport(activeAccounts, importedAccounts);
+    },
+    [vaultService]
+  );
+
   const commitImport = useCallback(
     async (
       analysis: ImportAnalysis,
@@ -588,6 +601,7 @@ export function VaultProvider({
       incrementHotpCounter,
       exportEncrypted,
       previewImport,
+      previewDirectImport,
       commitImport,
       setPinLock,
       removePinLock,
@@ -612,6 +626,7 @@ export function VaultProvider({
       incrementHotpCounter,
       exportEncrypted,
       previewImport,
+      previewDirectImport,
       commitImport,
       setPinLock,
       removePinLock,
