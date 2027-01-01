@@ -15,6 +15,9 @@ import {
 
 export const VAULT_ENC_STORAGE_KEY = 'ewa_vault_enc_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
+export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
+export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
+export const AUTOFILL_ORIGINS = ['https://*/*', 'http://*/*'] as const;
 const MAX_PICKED_FILE_BYTES = 16 * 1024 * 1024;
 const DEFAULT_CLIPBOARD_AUTO_CLEAR_MS = 30_000;
 const VALID_SECURE_STORAGE_KEY_RE = /^ewa_[a-z0-9_]+$/;
@@ -77,6 +80,24 @@ export interface ChromeApiLike {
     query(queryInfo: chrome.tabs.QueryInfo): Promise<Array<{ url?: string; windowId?: number }>>;
     captureVisibleTab(windowId: number, options: { format: 'png' }): Promise<string>;
   };
+  permissions?: {
+    contains(permissions: { origins: string[] }): Promise<boolean>;
+    request(permissions: { origins: string[] }): Promise<boolean>;
+    remove(permissions: { origins: string[] }): Promise<boolean>;
+  };
+  scripting?: {
+    getRegisteredContentScripts(filter?: { ids?: string[] }): Promise<Array<{ id: string }>>;
+    registerContentScripts(
+      scripts: Array<{
+        id: string;
+        js: string[];
+        matches: string[];
+        runAt: 'document_idle';
+        allFrames: boolean;
+      }>
+    ): Promise<void>;
+    unregisterContentScripts(filter?: { ids?: string[] }): Promise<void>;
+  };
 }
 
 export interface ChromeExtensionAdapterDeps {
@@ -93,6 +114,7 @@ const CAPABILITIES: PlatformCapabilities = {
   supportsClipboardAutoClear: true,
   supportsPassphraseVekWrap: true,
   hasTabQrScanner: true,
+  hasAutofillOverlay: true,
 };
 
 function openFileInput(accept: string): Promise<File | null> {
@@ -157,6 +179,10 @@ export function createChromeExtensionAdapter(
         await api.storage.local.remove(key);
       },
       async clearAll(): Promise<void> {
+        await api.scripting
+          ?.unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
+          .catch(() => undefined);
+        await api.permissions?.remove?.({ origins: [...AUTOFILL_ORIGINS] }).catch(() => undefined);
         await api.storage.local.clear();
       },
     },
@@ -412,6 +438,57 @@ export function createChromeExtensionAdapter(
         } finally {
           zeroize(bytes);
         }
+      },
+    },
+    autofillOverlay: {
+      async isEnabled(): Promise<boolean> {
+        if (!api.permissions?.contains || !api.scripting?.getRegisteredContentScripts) {
+          return false;
+        }
+        try {
+          const hasPermission = await api.permissions.contains({ origins: [...AUTOFILL_ORIGINS] });
+          if (!hasPermission) {
+            return false;
+          }
+          const scripts = await api.scripting.getRegisteredContentScripts({
+            ids: [AUTOFILL_OVERLAY_SCRIPT_ID],
+          });
+          return scripts.length > 0;
+        } catch {
+          return false;
+        }
+      },
+      async setEnabled(enabled: boolean): Promise<boolean> {
+        if (enabled) {
+          if (!api.permissions?.request || !api.scripting?.registerContentScripts) {
+            return false;
+          }
+          const granted = await api.permissions.request({ origins: [...AUTOFILL_ORIGINS] });
+          if (!granted) {
+            return false;
+          }
+          await api.scripting
+            .unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
+            .catch(() => undefined);
+          await api.scripting.registerContentScripts([
+            {
+              id: AUTOFILL_OVERLAY_SCRIPT_ID,
+              js: ['autofill-overlay.js'],
+              matches: [...AUTOFILL_ORIGINS],
+              runAt: 'document_idle',
+              allFrames: false,
+            },
+          ]);
+          await api.storage.local.set({ [AUTOFILL_OVERLAY_ENABLED_KEY]: '1' });
+          return true;
+        }
+
+        await api.scripting
+          ?.unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
+          .catch(() => undefined);
+        await api.permissions?.remove?.({ origins: [...AUTOFILL_ORIGINS] }).catch(() => undefined);
+        await api.storage.local.remove(AUTOFILL_OVERLAY_ENABLED_KEY);
+        return false;
       },
     },
   };

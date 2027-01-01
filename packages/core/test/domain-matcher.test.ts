@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { matchAccountsForHostname, normalizeHostname, type AccountRecord } from '../src/index.js';
+import {
+  matchAccountsForHostname,
+  normalizeHostname,
+  rankAccountsForPage,
+  type AccountRecord,
+} from '../src/index.js';
 
 function makeAccount(overrides: Partial<AccountRecord> & { id: string }): AccountRecord {
   return {
@@ -141,5 +146,49 @@ describe('domain-matcher', () => {
     expect(matchAccountsForHostname(accounts, 'github.xyz').size).toBe(0);
     expect(matchAccountsForHostname(accounts, 'paypal.shop').size).toBe(0);
     expect(matchAccountsForHostname(accounts, 'work.xyz').size).toBe(0);
+  });
+
+  it('ranks exact email, AWS account ID/alias hints first while preserving anti-phishing', () => {
+    const accounts: AccountRecord[] = [
+      makeAccount({
+        id: 'aws-dev',
+        displayName: 'AWS Dev 111122223333',
+        issuer: 'AWS',
+        accountId: 'dev-iam',
+      }),
+      makeAccount({
+        id: 'aws-prod',
+        displayName: 'AWS Prod 999988887777',
+        issuer: 'AWS',
+        accountId: 'prod-iam',
+      }),
+      makeAccount({
+        id: 'google-a',
+        displayName: 'Google Personal',
+        issuer: 'Google',
+        accountId: 'alice.smith@gmail.com',
+      }),
+      makeAccount({
+        id: 'google-b',
+        displayName: 'Google Work',
+        issuer: 'Google',
+        accountId: 'bob.jones@gmail.com',
+      }),
+    ];
+
+    const awsRanked = rankAccountsForPage(accounts, 'console.aws.amazon.com', ['999988887777']);
+    expect(awsRanked.map((r) => ({ id: r.account.id, exact: r.exactMatch }))).toEqual([
+      { id: 'aws-prod', exact: true },
+      { id: 'aws-dev', exact: false },
+    ]);
+
+    const googleRanked = rankAccountsForPage(accounts, 'accounts.google.com', ['bob.jones']);
+    expect(googleRanked.map((r) => ({ id: r.account.id, exact: r.exactMatch }))).toEqual([
+      { id: 'google-b', exact: true },
+      { id: 'google-a', exact: false },
+    ]);
+
+    // Anti-phishing preserved
+    expect(rankAccountsForPage(accounts, 'aws.xyz', ['999988887777'])).toEqual([]);
   });
 });

@@ -329,4 +329,60 @@ describe('chrome-adapter', () => {
       });
     }
   });
+
+  it('manages opt-in autofillOverlay permission grant, deny, and disable', async () => {
+    let permGranted = false;
+    let grantResult = true;
+    const registeredScripts: Array<{ id: string }> = [];
+    const mock = createMockChromeApi();
+    mock.api.permissions = {
+      async contains() {
+        return permGranted;
+      },
+      async request() {
+        if (grantResult) permGranted = true;
+        return grantResult;
+      },
+      async remove() {
+        permGranted = false;
+        return true;
+      },
+    };
+    mock.api.scripting = {
+      async getRegisteredContentScripts(filter) {
+        return registeredScripts.filter((s) => !filter?.ids || filter.ids.includes(s.id));
+      },
+      async registerContentScripts(scripts) {
+        for (const s of scripts) registeredScripts.push({ id: s.id });
+      },
+      async unregisterContentScripts(filter) {
+        const ids = new Set(filter?.ids ?? []);
+        for (let i = registeredScripts.length - 1; i >= 0; i -= 1) {
+          if (ids.has(registeredScripts[i]!.id)) registeredScripts.splice(i, 1);
+        }
+      },
+    };
+
+    const adapter = createChromeExtensionAdapter({ chromeApi: mock.api });
+    expect(await adapter.autofillOverlay?.isEnabled()).toBe(false);
+
+    // Denied grant keeps overlay disabled
+    grantResult = false;
+    expect(await adapter.autofillOverlay?.setEnabled(true)).toBe(false);
+    expect(await adapter.autofillOverlay?.isEnabled()).toBe(false);
+    expect(registeredScripts).toHaveLength(0);
+
+    // Approved grant registers script and persists flag
+    grantResult = true;
+    expect(await adapter.autofillOverlay?.setEnabled(true)).toBe(true);
+    expect(await adapter.autofillOverlay?.isEnabled()).toBe(true);
+    expect(registeredScripts.map((s) => s.id)).toEqual(['ewa-2fa-overlay']);
+    expect(mock.localStore.get('ewa_autofill_overlay_enabled_v1')).toBe('1');
+
+    // Disabling unregisters script, removes permission, and clears flag
+    expect(await adapter.autofillOverlay?.setEnabled(false)).toBe(false);
+    expect(await adapter.autofillOverlay?.isEnabled()).toBe(false);
+    expect(registeredScripts).toHaveLength(0);
+    expect(mock.localStore.has('ewa_autofill_overlay_enabled_v1')).toBe(false);
+  });
 });

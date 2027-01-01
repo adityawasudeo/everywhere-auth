@@ -162,8 +162,12 @@ test('standalone MV3 extension: CRUD, .ewa worker export/import, VEK wrap, domai
   try {
     const page = await openSidePanel(context, extensionId);
 
-    // 1. Zero-friction CRUD, RFC 6238 verification, persistence & banner
+    // 1. Security & Auto-Suggest recommendation banners visible by default (zero-friction mode)
     await expect(page.getByTestId('extension-security-banner')).toBeVisible();
+    await expect(page.getByTestId('extension-autofill-banner')).toBeVisible();
+    await assertZeroAxeViolations(page, 'empty-banners-light');
+    await page.getByTestId('autofill-banner-dismiss').click();
+    await expect(page.getByTestId('extension-autofill-banner')).toBeHidden();
     await page.evaluate((ms) => window.__EWA_EXT_TEST__?.setClockTime(ms), T_59S_MS);
 
     await addAccount(page, {
@@ -185,9 +189,10 @@ test('standalone MV3 extension: CRUD, .ewa worker export/import, VEK wrap, domai
     await expect(page.getByTestId('otp-code')).not.toHaveText('287 082');
     await page.getByTestId('close-code-detail').click();
 
-    // Reload Side Panel and verify persistence in chrome.storage.local
+    // Reload Side Panel and verify persistence in chrome.storage.local (and dismissed banner stays hidden)
     await page.reload();
     await expect(page.getByTestId('account-tile')).toHaveCount(1);
+    await expect(page.getByTestId('extension-autofill-banner')).toBeHidden();
 
     // 2. Real MV3 Web Worker Argon2id .ewa Export, zero-plaintext check, Wipe, Import & Keep Both
     await page.getByTestId('menu-button').click();
@@ -380,6 +385,12 @@ test('standalone MV3 extension: CRUD, .ewa worker export/import, VEK wrap, domai
     await page.getByTestId('menu-button').click();
     await page.getByTestId('menu-security').click();
     await expect(page.getByTestId('security-settings-modal')).toBeVisible();
+    await expect(page.getByTestId('autofill-overlay-toggle')).toBeVisible();
+    await expect(page.getByTestId('autofill-overlay-toggle')).toHaveAttribute(
+      'aria-checked',
+      'false'
+    );
+    expect(fs.existsSync(path.join(EXTENSION_DIST, 'autofill-overlay.js'))).toBe(true);
     await assertZeroAxeViolations(page, 'security-settings-dark');
 
     // Disable Passphrase Protection -> wrapped VEK removed, raw VEK restored

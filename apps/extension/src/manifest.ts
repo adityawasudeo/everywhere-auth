@@ -20,6 +20,7 @@ export interface ExtensionManifest {
     type: 'module';
   };
   permissions: readonly string[];
+  optional_host_permissions: readonly string[];
   content_security_policy: {
     extension_pages: string;
   };
@@ -30,7 +31,10 @@ export const ALLOWED_EXTENSION_PERMISSIONS = [
   'alarms',
   'sidePanel',
   'activeTab',
+  'scripting',
 ] as const;
+
+export const OPTIONAL_HOST_PERMISSIONS = ['https://*/*', 'http://*/*'] as const;
 
 export const EXTENSION_CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none';";
@@ -64,6 +68,7 @@ export function buildManifest(mode: ExtensionBuildMode, version: string): Extens
       type: 'module',
     },
     permissions: [...ALLOWED_EXTENSION_PERMISSIONS],
+    optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     content_security_policy: {
       extension_pages: EXTENSION_CSP,
     },

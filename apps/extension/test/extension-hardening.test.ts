@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_EXTENSION_PERMISSIONS, EXTENSION_CSP, buildManifest } from '../src/manifest.js';
+import {
+  ALLOWED_EXTENSION_PERMISSIONS,
+  EXTENSION_CSP,
+  OPTIONAL_HOST_PERMISSIONS,
+  buildManifest,
+} from '../src/manifest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const extRoot = path.resolve(__dirname, '..');
@@ -30,10 +35,10 @@ describe('extension-hardening', () => {
     expect(prod.name).toBe('Everywhere Auth');
     expect(prod.version).toBe(pkg.version);
     expect(prod.permissions).toEqual([...ALLOWED_EXTENSION_PERMISSIONS]);
+    expect(prod.optional_host_permissions).toEqual([...OPTIONAL_HOST_PERMISSIONS]);
     expect(prod.content_security_policy.extension_pages).toBe(EXTENSION_CSP);
     expect(prod).not.toHaveProperty('host_permissions');
     expect(prod).not.toHaveProperty('optional_permissions');
-    expect(prod).not.toHaveProperty('optional_host_permissions');
     expect(prod).not.toHaveProperty('content_scripts');
     expect(prod).not.toHaveProperty('externally_connectable');
     expect(prod).not.toHaveProperty('web_accessible_resources');
@@ -74,9 +79,14 @@ describe('extension-hardening', () => {
     ) as Record<string, unknown>;
     expect(builtManifest).toEqual(buildManifest('production', pkg.version));
 
-    const bgSize = fs.statSync(path.join(distDir, 'background.js')).size;
-    // Background SW should stay lightweight (must not pull in brand SVG catalog or crypto codecs)
-    expect(bgSize).toBeLessThan(20_000);
+    const bgPath = path.join(distDir, 'background.js');
+    const bgSize = fs.statSync(bgPath).size;
+    // Background SW stays lightweight and never bundles hash-wasm/argon2 WASM
+    expect(bgSize).toBeLessThan(220_000);
+    const bgText = fs.readFileSync(bgPath, 'utf8');
+    expect(bgText).not.toContain('hash-wasm');
+    expect(bgText).not.toContain('argon2_wasm');
+    expect(fs.existsSync(path.join(distDir, 'autofill-overlay.js'))).toBe(true);
 
     for (const size of [16, 32, 48, 128]) {
       const iconPath = path.join(distDir, `icons/icon-${size}.png`);

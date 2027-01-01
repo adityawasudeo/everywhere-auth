@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { MIN_VAULT_PASSPHRASE_LENGTH } from '@everywhere-auth/core';
 import { usePlatform } from '../context/PlatformContext.js';
-import { useVault } from '../context/VaultContext.js';
+import { AUTOFILL_BANNER_DISMISSED_KEY, useVault } from '../context/VaultContext.js';
 import {
   AlertIcon,
   ChevronDownIcon,
@@ -36,9 +36,15 @@ export interface SecuritySettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNotify: (text: string) => void;
+  onAutofillOverlayEnabled?: () => void;
 }
 
-export function SecuritySettingsModal({ isOpen, onClose, onNotify }: SecuritySettingsModalProps) {
+export function SecuritySettingsModal({
+  isOpen,
+  onClose,
+  onNotify,
+  onAutofillOverlayEnabled,
+}: SecuritySettingsModalProps) {
   const platform = usePlatform();
   const isPassphraseMode = platform.capabilities.supportsPassphraseVekWrap === true;
   const minSecretLength = isPassphraseMode ? MIN_VAULT_PASSPHRASE_LENGTH : 4;
@@ -206,6 +212,12 @@ export function SecuritySettingsModal({ isOpen, onClose, onNotify }: SecuritySet
       if (targetEnabled && !next) {
         setOverlayError('Site permission was not granted. Auto-suggest overlay remains off.');
       } else {
+        if (next) {
+          void platform.secureStorage
+            .setSecret(AUTOFILL_BANNER_DISMISSED_KEY, '1')
+            .catch(() => undefined);
+          onAutofillOverlayEnabled?.();
+        }
         onNotify(next ? 'Auto-suggest 2FA overlay enabled' : 'Auto-suggest 2FA overlay disabled');
       }
     } catch (err) {
@@ -222,6 +234,7 @@ export function SecuritySettingsModal({ isOpen, onClose, onNotify }: SecuritySet
     setIsWiping(true);
     try {
       await wipeAllData();
+      setOverlayEnabled(false);
       onNotify('All local data wiped');
       resetAndClose();
     } catch (err) {
@@ -459,7 +472,9 @@ export function SecuritySettingsModal({ isOpen, onClose, onNotify }: SecuritySet
           <div className="rounded-2xl border border-border-subtle bg-subtle p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <h3 className="text-sm font-medium text-primary">Auto-Suggest 2FA Overlay</h3>
+                <h3 id="ewa-autofill-overlay-title" className="text-sm font-medium text-primary">
+                  Auto-Suggest 2FA Overlay
+                </h3>
                 <p className="text-xs text-secondary">
                   Show a dismissible Fill overlay automatically when a 2FA code input appears on a
                   login page. Codes stay hidden until you click Fill. Enabling requests optional
@@ -469,6 +484,7 @@ export function SecuritySettingsModal({ isOpen, onClose, onNotify }: SecuritySet
               <button
                 type="button"
                 role="switch"
+                aria-labelledby="ewa-autofill-overlay-title"
                 aria-checked={overlayEnabled}
                 disabled={isTogglingOverlay}
                 onClick={() => void handleToggleOverlay()}

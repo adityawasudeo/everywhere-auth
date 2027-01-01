@@ -9,7 +9,7 @@ import { CodeDetailModal } from './components/CodeDetailModal.js';
 import { DeleteFlow } from './components/DeleteFlow.js';
 import { ExportModal } from './components/ExportModal.js';
 import { HamburgerMenu } from './components/HamburgerMenu.js';
-import { ShieldIcon } from './components/Icons.js';
+import { QrCodeIcon, ShieldIcon } from './components/Icons.js';
 import { ImportModal } from './components/ImportModal.js';
 import { QrTransferModal } from './components/QrTransferModal.js';
 import { SecuritySettingsModal } from './components/SecuritySettingsModal.js';
@@ -18,6 +18,7 @@ import { ClockProviderWrapper, type ClockSubscription } from './context/ClockCon
 import { usePlatform } from './context/PlatformContext.js';
 import { ThemeProvider, type ThemePreference } from './context/ThemeContext.js';
 import {
+  AUTOFILL_BANNER_DISMISSED_KEY,
   SECURITY_BANNER_DISMISSED_KEY,
   VaultProvider,
   useVault,
@@ -48,6 +49,8 @@ function WorkspaceShell() {
 
   const [activeTabHostname, setActiveTabHostname] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(true);
+  const [autofillBannerDismissed, setAutofillBannerDismissed] = useState(true);
+  const [isEnablingAutofillBanner, setIsEnablingAutofillBanner] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<AccountSortBy>('displayName');
@@ -93,6 +96,35 @@ function WorkspaceShell() {
   }, [platform, wipeGeneration]);
 
   useEffect(() => {
+    const hasOverlay =
+      platform.capabilities.hasAutofillOverlay === true && platform.autofillOverlay !== undefined;
+    if (!hasOverlay || !platform.autofillOverlay) {
+      setAutofillBannerDismissed(true);
+      return;
+    }
+    let active = true;
+    void Promise.all([
+      platform.secureStorage.getSecret(AUTOFILL_BANNER_DISMISSED_KEY).catch(() => null),
+      platform.autofillOverlay.isEnabled().catch(() => false),
+    ]).then(([dismissedVal, enabled]) => {
+      if (!active) return;
+      if (dismissedVal === '1') {
+        setAutofillBannerDismissed(true);
+      } else if (enabled) {
+        setAutofillBannerDismissed(true);
+        void platform.secureStorage
+          .setSecret(AUTOFILL_BANNER_DISMISSED_KEY, '1')
+          .catch(() => undefined);
+      } else {
+        setAutofillBannerDismissed(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [platform, wipeGeneration]);
+
+  useEffect(() => {
     const browserTab = platform.browserTab;
     if (!browserTab) {
       setActiveTabHostname(null);
@@ -131,11 +163,46 @@ function WorkspaceShell() {
     !isPassphraseProtected &&
     !bannerDismissed;
 
+  const showAutofillBanner =
+    platform.capabilities.hasAutofillOverlay === true &&
+    platform.autofillOverlay !== undefined &&
+    !autofillBannerDismissed;
+
   const handleDismissBanner = () => {
     setBannerDismissed(true);
     void platform.secureStorage
       .setSecret(SECURITY_BANNER_DISMISSED_KEY, '1')
       .catch(() => undefined);
+  };
+
+  const markAutofillBannerDismissed = useCallback(() => {
+    setAutofillBannerDismissed(true);
+    void platform.secureStorage
+      .setSecret(AUTOFILL_BANNER_DISMISSED_KEY, '1')
+      .catch(() => undefined);
+  }, [platform]);
+
+  const handleEnableAutofillFromBanner = async () => {
+    if (!platform.autofillOverlay || isEnablingAutofillBanner) {
+      return;
+    }
+    setIsEnablingAutofillBanner(true);
+    try {
+      const granted = await platform.autofillOverlay.setEnabled(true);
+      if (granted) {
+        markAutofillBannerDismissed();
+        showToast('Auto-suggest 2FA overlay enabled');
+      } else {
+        showToast('Site permission was not granted. Auto-suggest overlay remains off.', 'error');
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to enable auto-suggest overlay',
+        'error'
+      );
+    } finally {
+      setIsEnablingAutofillBanner(false);
+    }
   };
 
   useEffect(() => {
@@ -233,6 +300,43 @@ function WorkspaceShell() {
           </div>
         )}
 
+        {showAutofillBanner && (
+          <div
+            role="region"
+            aria-label="Auto-suggest 2FA overlay recommendation"
+            data-testid="extension-autofill-banner"
+            className="flex flex-col gap-2.5 rounded-2xl border border-border-subtle bg-accent-subtle px-3.5 py-3 text-xs text-primary sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
+          >
+            <div className="flex min-w-0 items-start gap-2.5 sm:flex-1 sm:items-center">
+              <QrCodeIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent-text sm:mt-0" />
+              <p className="min-w-0 leading-relaxed font-medium text-accent-text">
+                Auto-suggest 2FA codes on login pages with a dismissible Fill overlay. Codes stay
+                hidden until clicked.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+              <button
+                type="button"
+                disabled={isEnablingAutofillBanner}
+                onClick={() => void handleEnableAutofillFromBanner()}
+                data-testid="autofill-banner-enable"
+                className="inline-flex min-h-[32px] items-center rounded-lg bg-accent px-3 text-xs font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+              >
+                {isEnablingAutofillBanner ? 'Enabling...' : 'Enable'}
+              </button>
+              <button
+                type="button"
+                disabled={isEnablingAutofillBanner}
+                onClick={markAutofillBannerDismissed}
+                data-testid="autofill-banner-dismiss"
+                className="inline-flex min-h-[32px] items-center rounded-lg border border-border-strong bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle disabled:opacity-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <AccountGrid
           accounts={accounts}
           searchQuery={searchQuery}
@@ -321,6 +425,7 @@ function WorkspaceShell() {
           isOpen={true}
           onClose={() => setIsSecurityOpen(false)}
           onNotify={(msg) => showToast(msg)}
+          onAutofillOverlayEnabled={markAutofillBannerDismissed}
         />
       )}
 

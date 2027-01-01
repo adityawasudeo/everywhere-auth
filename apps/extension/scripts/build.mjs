@@ -75,8 +75,9 @@ function walkFiles(dir) {
   return results;
 }
 
-function verifyBuild({ ALLOWED_EXTENSION_PERMISSIONS, EXTENSION_CSP }) {
+function verifyBuild({ ALLOWED_EXTENSION_PERMISSIONS, OPTIONAL_HOST_PERMISSIONS, EXTENSION_CSP }) {
   const allowedPermissions = new Set(ALLOWED_EXTENSION_PERMISSIONS);
+  const allowedOptionalHosts = [...OPTIONAL_HOST_PERMISSIONS];
   const manifestPath = path.join(outDir, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
@@ -91,10 +92,16 @@ function verifyBuild({ ALLOWED_EXTENSION_PERMISSIONS, EXTENSION_CSP }) {
       throw new Error(`Disallowed extension permission: ${perm}`);
     }
   }
+  const actualOptionalHosts = manifest.optional_host_permissions ?? [];
+  if (
+    actualOptionalHosts.length !== allowedOptionalHosts.length ||
+    actualOptionalHosts.some((host, idx) => host !== allowedOptionalHosts[idx])
+  ) {
+    throw new Error(`Disallowed optional_host_permissions: ${JSON.stringify(actualOptionalHosts)}`);
+  }
   for (const forbiddenField of [
     'host_permissions',
     'optional_permissions',
-    'optional_host_permissions',
     'content_scripts',
     'externally_connectable',
     'web_accessible_resources',
@@ -111,6 +118,7 @@ function verifyBuild({ ALLOWED_EXTENSION_PERMISSIONS, EXTENSION_CSP }) {
   for (const rel of [
     'sidepanel.html',
     'background.js',
+    'autofill-overlay.js',
     'icons/icon-16.png',
     'icons/icon-32.png',
     'icons/icon-48.png',
@@ -179,13 +187,29 @@ async function runBuild() {
     sourcemap: mode === 'debug',
   };
 
+  const overlayOptions = {
+    entryPoints: [path.join(extRoot, 'src/autofill-overlay.ts')],
+    outfile: path.join(outDir, 'autofill-overlay.js'),
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: 'chrome116',
+    minify: mode === 'production',
+    sourcemap: mode === 'debug',
+  };
+
   let bgContext = null;
+  let overlayContext = null;
   if (watch) {
     bgContext = await esbuild.context(bgOptions);
     await bgContext.rebuild();
     await bgContext.watch();
+    overlayContext = await esbuild.context(overlayOptions);
+    await overlayContext.rebuild();
+    await overlayContext.watch();
   } else {
     await esbuild.build(bgOptions);
+    await esbuild.build(overlayOptions);
   }
 
   copyIcons();
@@ -203,6 +227,9 @@ async function runBuild() {
   } finally {
     if (bgContext) {
       await bgContext.dispose();
+    }
+    if (overlayContext) {
+      await overlayContext.dispose();
     }
   }
 

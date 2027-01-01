@@ -140,4 +140,74 @@ describe('Chrome Extension activeTab Domain Sorting & Browser QR Capture', () =>
     expect(screen.getByTestId('qr-receive-scan-tab')).toBeInTheDocument();
     expect(screen.getByTestId('qr-receive-scan-image')).toBeInTheDocument();
   });
+
+  it('shows Auto-Suggest home banner, persists dismissal, and never re-shows once enabled even after disabling', async () => {
+    const user = userEvent.setup();
+
+    // Case 1: Dismissing hides banner permanently across remount
+    const adapterDismiss = createMockPlatformAdapter({
+      capabilities: {
+        platform: 'chrome-extension',
+        hasAutofillOverlay: true,
+      },
+    });
+    const viewA = render(
+      <PlatformProvider adapter={adapterDismiss}>
+        <App />
+      </PlatformProvider>
+    );
+    await screen.findByTestId('extension-autofill-banner');
+    await user.click(screen.getByTestId('autofill-banner-dismiss'));
+    expect(screen.queryByTestId('extension-autofill-banner')).not.toBeInTheDocument();
+    viewA.unmount();
+
+    const viewB = render(
+      <PlatformProvider adapter={adapterDismiss}>
+        <App />
+      </PlatformProvider>
+    );
+    await screen.findByTestId('empty-state');
+    expect(screen.queryByTestId('extension-autofill-banner')).not.toBeInTheDocument();
+    viewB.unmount();
+
+    // Case 2: Enabling from banner hides it permanently — even after disabling later in Security Settings
+    const adapterEnable = createMockPlatformAdapter({
+      capabilities: {
+        platform: 'chrome-extension',
+        hasAutofillOverlay: true,
+      },
+    });
+    adapterEnable.mockControls.setAutofillOverlayGrantResult(true);
+
+    const viewC = render(
+      <PlatformProvider adapter={adapterEnable}>
+        <App />
+      </PlatformProvider>
+    );
+    await screen.findByTestId('extension-autofill-banner');
+    await user.click(screen.getByTestId('autofill-banner-enable'));
+    expect(screen.queryByTestId('extension-autofill-banner')).not.toBeInTheDocument();
+
+    // Disable it in Security Settings
+    await user.click(screen.getByTestId('menu-button'));
+    await user.click(screen.getByTestId('menu-security'));
+    const toggle = await screen.findByTestId('autofill-overlay-toggle');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.keyboard('{Escape}');
+
+    // Banner must NOT reappear after disabling or after remount
+    expect(screen.queryByTestId('extension-autofill-banner')).not.toBeInTheDocument();
+    viewC.unmount();
+
+    const viewD = render(
+      <PlatformProvider adapter={adapterEnable}>
+        <App />
+      </PlatformProvider>
+    );
+    await screen.findByTestId('empty-state');
+    expect(screen.queryByTestId('extension-autofill-banner')).not.toBeInTheDocument();
+    viewD.unmount();
+  });
 });

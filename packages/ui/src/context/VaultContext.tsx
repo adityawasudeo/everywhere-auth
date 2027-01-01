@@ -45,6 +45,7 @@ export const PIN_LOCKOUT_STORAGE_KEY = 'ewa_pin_lockout_v1';
 export const AUTOLOCK_MINUTES_STORAGE_KEY = 'ewa_autolock_minutes_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
 export const SECURITY_BANNER_DISMISSED_KEY = 'ewa_security_banner_dismissed_v1';
+export const AUTOFILL_BANNER_DISMISSED_KEY = 'ewa_autofill_banner_dismissed_v1';
 
 export type VaultStatus = 'loading' | 'locked' | 'unlocked' | 'error';
 

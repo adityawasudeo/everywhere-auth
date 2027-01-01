@@ -23,6 +23,7 @@ export {
   type ThemeProviderProps,
 } from './context/ThemeContext.js';
 export {
+  AUTOFILL_BANNER_DISMISSED_KEY,
   AUTOLOCK_MINUTES_STORAGE_KEY,
   PIN_HASH_STORAGE_KEY,
   SECURITY_BANNER_DISMISSED_KEY,
