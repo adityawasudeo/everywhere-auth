@@ -93,14 +93,13 @@ flowchart TB
     subgraph Shells["Thin Native / Desktop Shells (~5% of Codebase)"]
         DESKTOP["apps/desktop (Electron)\nMain Process · Typed Preload IPC\nsafeStorage · Native Dialogs · Auto-Updater"]
         MOBILE["apps/mobile (Capacitor)\niOS (WKWebView) · Android (WebView)\nMLKit QR · Keychain/Keystore · Biometrics · Share"]
-        EXT["apps/extension (Phase 1.5 Optional)\nChrome MV3 View-Only Popup / Side Panel\nNative Messaging Bridge -> Desktop"]
+        EXT["apps/extension (Phase 1.5)\nStandalone Chrome MV3 Side Panel\nchrome.storage.local + Optional Passphrase VEK Wrap"]
         WEB["Web Test Harness\nBrowser + MockPlatformAdapter\nPlaywright E2E & Visual Regression"]
     end
 
     DESKTOP --> BUNDLE
     MOBILE --> BUNDLE
     EXT --> BUNDLE
-    EXT -. "Local IPC (Ephemeral OTPs Only)" .-> DESKTOP
     WEB --> BUNDLE
 
     subgraph Phase2["Phase 2 (Optional / Opt-In)"]
@@ -223,8 +222,7 @@ everywhere-auth/
 │   │   │   ├── preload.ts             # contextBridge minimal typed API
 │   │   │   ├── secure-storage.ts      # Electron safeStorage (Keychain/DPAPI/libsecret)
 │   │   │   ├── vault-fs.ts            # Atomic read/write of userData/vault.enc
-│   │   │   ├── network-guard.ts       # Blocks outbound requests when sync disabled
-│   │   │   └── native-host/           # Phase 1.5 (Optional): Chrome Native Messaging shim + IPC socket
+│   │   │   └── network-guard.ts       # Blocks outbound requests when sync disabled
 │   │   ├── build/                     # Icons, macOS entitlements, NSIS uninstall scripts
 │   │   ├── electron-builder.yml       # DMG, NSIS/MSI, AppImage/deb packaging config
 │   │   └── package.json
@@ -235,11 +233,13 @@ everywhere-auth/
 │   │   ├── android/                   # Gradle project + allowBackup=false + FLAG_SECURE
 │   │   └── package.json
 │   │
-│   └── extension/                     # Phase 1.5 (Optional): Chrome MV3 View-Only Companion Extension
-│       ├── manifest.json              # MV3 manifest (nativeMessaging + optional activeTab, zero host_permissions)
+│   └── extension/                     # Phase 1.5: Standalone Chrome MV3 Side Panel Extension
+│       ├── manifest.json              # MV3 manifest (storage, alarms, sidePanel, activeTab; zero host_permissions)
 │       ├── src/
-│       │   ├── popup.tsx              # Mounts shared AccountGrid/CodeDetail in view-only mode
-│       │   └── native-client.ts       # chrome.runtime.sendNativeMessage typed bridge
+│       │   ├── sidepanel.tsx          # Mounts shared <App /> in Chrome Side Panel
+│       │   ├── background.ts          # MV3 service worker (sidePanel action + auto-lock alarm)
+│       │   ├── chrome-adapter.ts      # PlatformAdapter over chrome.storage.local + chrome.storage.session
+│       │   └── tab-qr-scanner.ts      # activeTab captureVisibleTab QR scanner + domain matcher
 │       └── package.json
 │
 ├── services/                          # Phase 2: Optional self-hostable sync server
@@ -706,19 +706,17 @@ export interface PlatformAdapter {
 | **File Export / Import** | Export via `@capacitor/filesystem` (temp cache dir) + `@capacitor/share` (native iOS Share Sheet / Android Save/Share), deleting the temp file immediately after sharing. Import via `@capawesome/capacitor-file-picker`. |
 | **Clipboard Hygiene** | Android 13+: mark copied OTP with `ClipDescription.EXTRA_IS_SENSITIVE` so it never appears in keyboard/clipboard overlays. |
 
-### 10.4 Browser Extension — Chrome MV3 (Phase 1.5 Optional: Desktop Companion)
+### 10.4 Browser Extension — Chrome MV3 (Phase 1.5: Standalone Side Panel Extension)
 
-> **Roadmap Decision Note:** Phase 1.5 is intentionally optional. If we proceed directly from Phase 1 to **Phase 2 (Zero-Knowledge Sync)**, we may skip this Desktop Companion bridge and instead ship `apps/extension` as a **standalone Chrome Extension** synced directly via Phase 2 (keeping unlocked keys in MV3 `chrome.storage.session`).
-
-If built prior to Phase 2, **Mode 2 (Desktop Companion)** avoids requiring users to re-enter a passphrase every browser restart while keeping all permanent secrets out of Chrome:
+`apps/extension` is a **fully standalone Chrome Manifest V3 Side Panel extension** with zero dependency on the Electron desktop app and full functional parity with Desktop/Mobile (Add/Edit/Delete, `.ewa` Export/Import, Bulk QR Migration, Search, 76+ Brand Icons, Light/Dark theme, and future Phase 2 Sync compatibility).
 
 | Area | Implementation Detail |
 | :--- | :--- |
-| **Zero-Secret Security Boundary** | Chrome stores **zero** TOTP secrets and **no** vault file. The Electron desktop app computes active codes locally and sends only view-only display metadata + ephemeral current OTPs (`{ id, displayName, issuer, accountId, brandSlug, currentCode, period, remainingMs }`) over the bridge. |
-| **Native Messaging Bridge** | Chrome connects via `chrome.runtime.sendNativeMessage('com.everywhereauth.host', ...)` to a lightweight shim bundled inside `apps/desktop`, which forwards requests over a local user-only IPC socket (Unix domain socket `chmod 0600` on macOS/Linux; user-ACL Named Pipe on Windows) to the running Electron app (< 20 ms latency). If the desktop app is closed or locked, the popup prompts the user to open/unlock it. |
-| **Origin Pinning & Registration** | Host manifest pins `"allowed_origins": ["chrome-extension://<SIGNED_EXTENSION_ID>/"]`. Registered per-user (no admin/sudo required) via a Desktop Settings toggle **"Enable Browser Extension"** writing manifests for Chrome, Edge, Brave, and Arc (`~/Library/Application Support/...`, `~/.config/...`, Windows `HKCU`). |
-| **Minimal Permissions & CSP** | MV3 permissions restricted strictly to `nativeMessaging` and optional `activeTab` (used solely on toolbar click to float accounts matching the current tab's domain to the top). **Zero** content scripts, **zero** `<all_urls>` host permissions, and strict CSP (`default-src 'self'; connect-src 'none'`). |
-| **Uninstall Cleanup (NFR 2)** | Extension holds no persistent secrets (`chrome.storage.sync` is never used). Removing the desktop app removes the vault and host manifest; removing the extension leaves zero residual state. |
+| **UI Surface (`sidePanel`)** | Uses Chrome's native **Side Panel API** (`chrome.sidePanel`) as the primary surface so the extension stays open across tab switches, login flows, and native OS file pickers (avoiding the popup focus-loss bug during `.ewa` imports). Fits our responsive 360–420px layout naturally. |
+| **At-Rest Security & Optional Passphrase VEK Wrapping** | Chrome MV3 does not expose OS Keychain / DPAPI / `libsecret` to extensions. To avoid forcing users to remember a passphrase (and risking lockout), the extension works out-of-the-box with an auto-generated 256-bit VEK + AES-256-GCM `vault.enc` stored in `chrome.storage.local` (isolated from websites and other extensions, never synced to Google, protected by OS full-disk encryption). A subtle, dismissible notice and Security Settings encourage enabling **Optional Passphrase Protection**: when enabled, Argon2id (`m=64 MiB, t=3, p=1`) derives a KEK that AES-256-GCM wraps the 256-bit VEK (`ewa_wrapped_vek_v1`), deletes the raw VEK from `chrome.storage.local`, and stores the unlocked VEK strictly in RAM-only **`chrome.storage.session`** (automatically cleared on browser exit or inactivity auto-lock via `chrome.alarms` in the background service worker). |
+| **Minimal Permissions & `activeTab`** | MV3 permissions restricted strictly to `storage`, `alarms`, `sidePanel`, and `activeTab`. **Zero** `host_permissions`, **zero** `<all_urls>`, and **zero** persistent content scripts. `activeTab` is invoked solely on explicit user gesture to (1) scan a QR code directly off the active browser tab (`chrome.tabs.captureVisibleTab` + on-device QR decoder) and (2) float accounts matching the active tab's domain to the top of the grid. |
+| **Offline-First & CSP (NFR 1)** | Strict MV3 `extension_pages` CSP (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none';`). Zero external requests or telemetry. |
+| **Uninstall Cleanup (NFR 2)** | `chrome.storage.sync` is never used. Uninstalling the extension automatically purges `chrome.storage.local` and `chrome.storage.session` with zero residual state. |
 
 ---
 
@@ -773,13 +771,14 @@ If built prior to Phase 2, **Mode 2 (Desktop Companion)** avoids requiring users
   - Comprehensive security test suite (disk-grep checks, tamper tests, brute-force KDF timing benchmarks, CSP/network checks).
 - **Exit Criteria:** Release Candidate v1.0 passes full automated matrix across all 5 OS platforms.
 
-### Milestone M5.5 (Phase 1.5 — Optional): View-Only Chrome Extension (Desktop Companion)
-> *Skip if prioritizing Milestone M6 directly and shipping the extension as a standalone Phase 2 sync client.*
+### Milestone M5.5 (Phase 1.5): Standalone Chrome Extension (`apps/extension` — MV3 Side Panel)
 - **Deliverables:**
-  - `apps/extension` (Chrome MV3 popup / side panel reusing `packages/ui` in view-only mode with optional `activeTab` domain sorting).
-  - Native Messaging host shim + user-only local IPC socket in `apps/desktop`, plus Desktop Settings one-click browser registration (Chrome/Edge/Brave/Arc).
-  - Ephemeral-OTP-only bridge contract (no raw secrets ever sent to the browser).
-- **Exit Criteria:** Playwright extension E2E passes against a mock/real native host asserting zero raw secrets in bridge payloads, domain-matched top sorting, and graceful locked/closed desktop prompts.
+  - `apps/extension` standalone Chrome MV3 Side Panel shell reusing `packages/core` and `packages/ui` with full Desktop/Mobile feature parity (Add/Edit/Delete, `.ewa` Export/Import, Bulk QR Migration, Search, 76+ Brand Icons, Light/Dark).
+  - `ChromeExtensionAdapter` over `chrome.storage.local` + RAM-only `chrome.storage.session` and a minimal MV3 background service worker (`sidePanel` action + `chrome.alarms` auto-lock).
+  - Optional Passphrase VEK Wrapping (works out-of-the-box with zero passphrase; enabling optional passphrase protection Argon2id/AES-256-GCM wraps the VEK, removes the raw VEK from `chrome.storage.local`, and warns users clearly about security & recovery).
+  - `activeTab` integration: 1-click QR scan directly off the active browser tab (`captureVisibleTab` + offline decoder) and domain-matched top sorting in the Account Grid.
+  - Strict MV3 CSP (`connect-src 'none'`), zero `host_permissions`, and automated Playwright unpacked MV3 extension E2E suite.
+- **Exit Criteria:** Playwright extension E2E passes against the built unpacked MV3 extension verifying full CRUD & `.ewa` export/import, zero outbound network requests, optional passphrase VEK wrapping (zero raw VEK / plaintext in `chrome.storage.local`), session unlock + auto-lock, `activeTab` tab QR capture & domain sorting, and clean uninstall wipe.
 
 ### Milestone M6 (Phase 2): Zero-Knowledge Multi-Device Sync
 - **Deliverables:**
@@ -838,7 +837,7 @@ flowchart TB
 | **Web UX E2E Tests** | Playwright + `@axe-core/playwright` | **All 5 PRD Journeys** across Desktop (1280×800) & Mobile (390×844):<br>1. Mobile QR scan -> preview -> Add; Mobile QR fallback -> manual -> Add; Desktop direct-to-form -> Add.<br>2. Grid renders brand logos/colors -> click tile -> code matches RFC vector -> advance clock -> code rotates.<br>3. Export with passphrase -> inspect file bytes (zero plaintext) -> wipe vault -> Import with wrong passphrase (error + retry) -> Import with right passphrase -> all accounts restored.<br>4. Import duplicate -> Keep Both -> verify `(2)` then `(3)`; Import duplicate -> Overwrite -> verify updated.<br>5. Delete via hamburger menu -> cancel step 1, cancel step 2 -> confirm both -> verify removed.<br>6. Visual regression (`toHaveScreenshot`) + Axe accessibility scan. |
 | **Electron Desktop E2E** | Playwright `_electron` | Real app launch -> add account -> quit & relaunch app -> verify account persists; inspect raw `vault.enc` on disk asserting secret & account name are absent in plaintext; attach `webRequest` listener asserting **0 external network requests**; export & re-import real file on disk. |
 | **Mobile UX E2E** | Maestro (YAML flows) on iOS Simulator & Android Emulator | Launch Capacitor app -> trigger QR scan (via test-build injection hook) -> Add -> Grid display -> tap tile -> copy code -> Export/Import -> Delete double-confirm -> App lock -> Reinstall test verifying no stale secrets reappear. |
-| **Chrome Extension E2E (Phase 1.5 Optional)** | Playwright (`launchPersistentContext` + `--load-extension`) | Load unpacked MV3 extension -> mock/connect Native Messaging bridge -> verify grid renders codes, `activeTab` domain matching floats matching service to top, locked/closed desktop shows unlock prompt, and bridge payloads never contain raw Base32 secrets. |
+| **Chrome Extension E2E (Phase 1.5)** | Playwright (`launchPersistentContext` + `--load-extension`) | Load unpacked standalone MV3 Side Panel extension -> verify full CRUD, `.ewa` export/import, and zero network requests -> enable optional passphrase lock and inspect `chrome.storage.local` asserting zero plaintext secrets and zero raw VEK -> verify `chrome.storage.session` unlock & auto-lock -> verify `activeTab` QR capture & domain-matched top sorting. |
 | **Phase 2 Sync Tests** | Vitest + Supertest + Playwright | Two independent client instances syncing via live `sync-server`: add on Device A -> appears on Device B; delete on Device B -> disappears on Device A; concurrent edits resolve deterministically; inspect raw SQLite DB on server asserting zero occurrences of plaintext secrets, issuers, or account IDs. |
 
 ### 12.4 Example Security Verification Assertions (Automated in CI)
@@ -887,3 +886,4 @@ expect(rawText).not.toContain('Gmail');
 | **Linux Keyring Fragmentation** | Minimal Linux desktops may lack `gnome-keyring` / `kwallet` for Electron `safeStorage`. | Detect `safeStorage.isEncryptionAvailable()` at startup; if unavailable, automatically prompt the user to set a mandatory local Master Passphrase (Argon2id-derived VEK) so secrets are still AES-256-GCM encrypted at rest. |
 | **Argon2id UI Responsiveness** | Fixed-parameter `64 MiB / t=3` Argon2id runs ~0.3–1.2s during Export, Import, or Sync setup; running on the main thread would briefly freeze animations. | Standardize on a single WASM implementation (`hash-wasm`) with fixed OWASP parameters (`m=64 MiB, t=3, p=1`) everywhere — no adaptive parameter tuning or fallback library — executed inside a lightweight Vite Web Worker so the UI spinner stays smooth. |
 | **Export Passphrase Loss** | Zero-knowledge encryption means forgotten export/sync passphrases cannot be recovered. | Require double passphrase entry on export, display a clear "Cannot be recovered if lost" warning, and offer a post-export "Verify Backup" check. |
+| **Chrome Extension Local Key Protection (No OS Keychain)** | Chrome MV3 has no OS Keychain/DPAPI API; storing an unwrapped VEK in `chrome.storage.local` relies on Chrome's origin sandbox + OS disk encryption rather than OS keystore protection. | Default to zero-friction operation (no mandatory passphrase to avoid lockouts), transparently explain the trade-off in a dismissible notice & Security Settings, and provide **Optional Passphrase Protection** that Argon2id/AES-256-GCM wraps the VEK on disk and caches the unlocked VEK strictly in RAM-only `chrome.storage.session`. |

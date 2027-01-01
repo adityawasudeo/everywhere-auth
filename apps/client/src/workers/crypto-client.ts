@@ -2,11 +2,13 @@ import {
   CoreError,
   InvalidPassphraseOrCorruptFileError,
   UnsupportedSchemaVersionError,
+  VaultCryptoError,
   WeakPassphraseError,
   type AccountRecord,
   type CoreErrorCode,
   type PinHashRecord,
   type VaultExportPayloadV1,
+  type WrappedVekEnvelopeV1,
 } from '@everywhere-auth/core';
 import type { CryptoWorkerClient } from '@everywhere-auth/ui';
 
@@ -21,6 +23,8 @@ function reconstructError(code: CoreErrorCode | undefined, message: string): Err
       err.message = message;
       return err;
     }
+    case 'VAULT_CRYPTO_ERROR':
+      return new VaultCryptoError(message);
     default:
       return code ? new CoreError(code, message) : new Error(message);
   }
@@ -64,7 +68,12 @@ export function createCryptoWorkerClient(): CryptoWorkerClient {
         return;
       }
       const entry = pending.get(msg.id);
-      if (!entry) return;
+      if (!entry) {
+        if (msg.result instanceof Uint8Array) {
+          msg.result.fill(0);
+        }
+        return;
+      }
       pending.delete(msg.id);
       if (msg.ok === true) {
         entry.resolve(msg.result);
@@ -94,7 +103,7 @@ export function createCryptoWorkerClient(): CryptoWorkerClient {
     return instance;
   }
 
-  function call<T>(method: string, payload: unknown): Promise<T> {
+  function call<T>(method: string, payload: unknown, transfer?: Transferable[]): Promise<T> {
     const id = nextId++;
     return new Promise<T>((resolve, reject) => {
       let instance: Worker;
@@ -109,7 +118,11 @@ export function createCryptoWorkerClient(): CryptoWorkerClient {
         reject,
       });
       try {
-        instance.postMessage({ id, method, payload });
+        if (transfer && transfer.length > 0) {
+          instance.postMessage({ id, method, payload }, transfer);
+        } else {
+          instance.postMessage({ id, method, payload });
+        }
       } catch (err) {
         pending.delete(id);
         reject(err instanceof Error ? err : new Error('Failed to dispatch crypto worker request'));
@@ -129,6 +142,13 @@ export function createCryptoWorkerClient(): CryptoWorkerClient {
     },
     verifyPin(pin: string, record: PinHashRecord) {
       return call<boolean>('verifyPin', { pin, record });
+    },
+    wrapVek(vek: Uint8Array, passphrase: string) {
+      const vekCopy = new Uint8Array(vek);
+      return call<WrappedVekEnvelopeV1>('wrapVek', { vek: vekCopy, passphrase }, [vekCopy.buffer]);
+    },
+    unwrapVek(envelope: WrappedVekEnvelopeV1, passphrase: string) {
+      return call<Uint8Array>('unwrapVek', { envelope, passphrase });
     },
     terminate() {
       terminated = true;

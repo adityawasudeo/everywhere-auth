@@ -81,6 +81,7 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
+dist-debug
 dist-e2e
 .output
 
@@ -164,9 +165,10 @@ vite.config.ts.timestamp-*
 playwright-report/
 test-results/
 
-# Desktop / Mobile build artifacts
+# Desktop / Mobile / Extension build artifacts
 apps/desktop/client-dist/
 apps/desktop/release/
+apps/extension/release/
 apps/mobile/ios/App/App/public/
 apps/mobile/ios/App/Pods/
 apps/mobile/ios/DerivedData/

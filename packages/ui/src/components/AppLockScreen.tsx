@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useClock } from '../context/ClockContext.js';
 import { usePlatform } from '../context/PlatformContext.js';
 import { useVault } from '../context/VaultContext.js';
-import { AppLogo, LockIcon } from './Icons.js';
+import { AppLogo, EyeIcon, EyeOffIcon, LockIcon } from './Icons.js';
 
 export function AppLockScreen() {
   const platform = usePlatform();
+  const isPassphraseMode = platform.capabilities.supportsPassphraseVekWrap === true;
   const { clock, clockVersion } = useClock();
   const { biometricsAvailable, lockoutUntilMs, unlockWithPin, unlockWithBiometrics } = useVault();
 
   const [pin, setPin] = useState('');
+  const [showPassphrase, setShowPassphrase] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [, setTick] = useState(0);
@@ -62,13 +64,20 @@ export function AppLockScreen() {
     try {
       const ok = await unlockWithPin(pin);
       if (!ok) {
-        setPin('');
-        setError('Incorrect PIN. Please try again.');
+        setError(
+          isPassphraseMode
+            ? 'Incorrect passphrase. Please try again.'
+            : 'Incorrect PIN. Please try again.'
+        );
       }
     } catch {
-      setPin('');
-      setError('Unable to verify PIN. Please try again.');
+      setError(
+        isPassphraseMode
+          ? 'Unable to verify passphrase. Please try again.'
+          : 'Unable to verify PIN. Please try again.'
+      );
     } finally {
+      setPin('');
       setIsUnlocking(false);
     }
   };
@@ -102,32 +111,53 @@ export function AppLockScreen() {
         </div>
         <h1 className="mt-4 text-xl font-semibold text-primary">Everywhere Auth Locked</h1>
         <p className="mt-1 text-xs text-secondary">
-          Enter your local PIN to decrypt your authenticator vault.
+          {isPassphraseMode
+            ? 'Enter your vault passphrase to decrypt your authenticator vault.'
+            : 'Enter your local PIN to decrypt your authenticator vault.'}
         </p>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-3 text-left">
-          <div>
+          <div className="relative flex items-center">
             <label htmlFor="ewa-unlock-pin" className="sr-only">
-              PIN
+              {isPassphraseMode ? 'Vault passphrase' : 'PIN'}
             </label>
             <input
               id="ewa-unlock-pin"
-              type="password"
-              inputMode="numeric"
+              type={isPassphraseMode && showPassphrase ? 'text' : 'password'}
+              {...(!isPassphraseMode ? { inputMode: 'numeric' as const } : {})}
               value={pin}
               onChange={(e) => {
                 setPin(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Enter PIN"
+              placeholder={isPassphraseMode ? 'Enter passphrase' : 'Enter PIN'}
+              aria-label={isPassphraseMode ? 'Vault passphrase' : 'PIN'}
               autoFocus
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
               data-testid="unlock-pin-input"
-              className="h-11 w-full rounded-xl border border-border-strong bg-subtle px-3.5 text-center text-base tracking-[0.25em] text-primary placeholder:tracking-normal placeholder:text-muted focus:border-accent"
+              className={
+                isPassphraseMode
+                  ? 'h-11 w-full rounded-xl border border-border-strong bg-subtle pl-3.5 pr-10 text-sm text-primary placeholder:text-muted focus:border-accent'
+                  : 'h-11 w-full rounded-xl border border-border-strong bg-subtle px-3.5 text-center text-base tracking-[0.25em] text-primary placeholder:tracking-normal placeholder:text-muted focus:border-accent'
+              }
             />
+            {isPassphraseMode && (
+              <button
+                type="button"
+                onClick={() => setShowPassphrase((v) => !v)}
+                aria-label={showPassphrase ? 'Hide passphrase' : 'Show passphrase'}
+                className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-secondary hover:bg-subtle-hover hover:text-primary"
+              >
+                {showPassphrase ? (
+                  <EyeOffIcon className="h-4 w-4" />
+                ) : (
+                  <EyeIcon className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </div>
 
           {activeError && (

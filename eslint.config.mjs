@@ -36,6 +36,10 @@ const CORE_FORBIDDEN_PATTERNS = [
     group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
     message: 'packages/core must not import @everywhere-auth/desktop.',
   },
+  {
+    group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
+    message: 'packages/core must not import @everywhere-auth/extension.',
+  },
   { group: ['react/*'], message: 'packages/core must not import react.' },
   { group: ['react-dom/*'], message: 'packages/core must not import react-dom.' },
   { group: ['node:*'], message: 'packages/core must not import Node built-ins.' },
@@ -65,6 +69,10 @@ const PLATFORM_FORBIDDEN_PATTERNS = [
     group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
     message: 'packages/platform must not import @everywhere-auth/desktop.',
   },
+  {
+    group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
+    message: 'packages/platform must not import @everywhere-auth/extension.',
+  },
   { group: ['react/*'], message: 'packages/platform must not import react.' },
   { group: ['react-dom/*'], message: 'packages/platform must not import react-dom.' },
 ];
@@ -87,6 +95,10 @@ const UI_FORBIDDEN_PATTERNS = [
     group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
     message: 'packages/ui must not import @everywhere-auth/desktop.',
   },
+  {
+    group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
+    message: 'packages/ui must not import @everywhere-auth/extension.',
+  },
 ];
 
 const CLIENT_FORBIDDEN_IMPORTS = [
@@ -105,6 +117,35 @@ const CLIENT_FORBIDDEN_PATTERNS = [
   {
     group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
     message: 'apps/client must not import @everywhere-auth/desktop.',
+  },
+  {
+    group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
+    message: 'apps/client must not import @everywhere-auth/extension.',
+  },
+];
+
+const EXTENSION_FORBIDDEN_IMPORTS = [
+  { name: 'electron', message: 'apps/extension must not import electron.' },
+  { name: 'fs', message: 'apps/extension must not import Node fs.' },
+  { name: 'fs/promises', message: 'apps/extension must not import Node fs.' },
+  { name: 'child_process', message: 'apps/extension must not import Node child_process.' },
+];
+
+const EXTENSION_FORBIDDEN_PATTERNS = [
+  { group: ['electron/*'], message: 'apps/extension must not import electron.' },
+  { group: ['@capacitor/*'], message: 'apps/extension must not import @capacitor/*.' },
+  { group: ['node:*'], message: 'apps/extension must not import Node built-ins.' },
+  {
+    group: ['@everywhere-auth/desktop', '@everywhere-auth/desktop/*'],
+    message: 'apps/extension must not import @everywhere-auth/desktop.',
+  },
+  {
+    group: ['@everywhere-auth/mobile', '@everywhere-auth/mobile/*'],
+    message: 'apps/extension must not import @everywhere-auth/mobile.',
+  },
+  {
+    group: ['@everywhere-auth/client', '@everywhere-auth/client/*'],
+    message: 'apps/extension must not import @everywhere-auth/client.',
   },
 ];
 
@@ -165,6 +206,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-debug/**',
       '**/dist-e2e/**',
       '**/client-dist/**',
       '**/release/**',
@@ -195,7 +237,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/ui/**/*.{ts,tsx}', 'apps/client/**/*.{ts,tsx}'],
+    files: [
+      'packages/ui/**/*.{ts,tsx}',
+      'apps/client/**/*.{ts,tsx}',
+      'apps/extension/**/*.{ts,tsx}',
+    ],
     plugins: {
       'react-hooks': reactHooks,
     },
@@ -227,6 +273,7 @@ export default tseslint.config(
         'fetch',
         'XMLHttpRequest',
         'WebSocket',
+        'chrome',
       ],
     },
   },
@@ -249,6 +296,7 @@ export default tseslint.config(
         'fetch',
         'XMLHttpRequest',
         'WebSocket',
+        'chrome',
       ],
     },
   },
@@ -277,7 +325,47 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/ui/src/**/*.{ts,tsx,mts,mjs,js}', 'apps/client/src/**/*.{ts,tsx,mts,mjs,js}'],
+    files: ['apps/extension/src/**/*.{ts,tsx,mts,mjs,js}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: EXTENSION_FORBIDDEN_IMPORTS,
+          patterns: EXTENSION_FORBIDDEN_PATTERNS,
+        },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...BROWSER_RESTRICTED_PROPERTIES,
+        {
+          object: 'storage',
+          property: 'sync',
+          message: 'Standalone extension must NEVER use chrome.storage.sync (use local/session).',
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/ui/src/**/*.{ts,tsx,mts,mjs,js}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'localStorage',
+        'sessionStorage',
+        'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
+        'EventSource',
+        'chrome',
+      ],
+      'no-restricted-properties': ['error', ...BROWSER_RESTRICTED_PROPERTIES],
+    },
+  },
+  {
+    files: [
+      'apps/client/src/**/*.{ts,tsx,mts,mjs,js}',
+      'apps/extension/src/**/*.{ts,tsx,mts,mjs,js}',
+    ],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -288,7 +376,21 @@ export default tseslint.config(
         'WebSocket',
         'EventSource',
       ],
+    },
+  },
+  {
+    files: ['apps/client/src/**/*.{ts,tsx,mts,mjs,js}'],
+    rules: {
       'no-restricted-properties': ['error', ...BROWSER_RESTRICTED_PROPERTIES],
+    },
+  },
+  {
+    files: ['apps/extension/scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.es2022,
+        ...globals.node,
+      },
     },
   },
   {

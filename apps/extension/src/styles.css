@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+@import '../../../packages/ui/src/styles/theme.css';
+
+@source '../../../packages/ui/src';
+@source './';
+
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100vh;
+}

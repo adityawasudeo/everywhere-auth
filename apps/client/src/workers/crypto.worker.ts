@@ -3,10 +3,13 @@ import {
   exportVaultToEwa,
   hashPin,
   importVaultFromEwa,
+  unwrapVekWithPassphrase,
   verifyPin,
+  wrapVekWithPassphrase,
   type AccountRecord,
   type CoreErrorCode,
   type PinHashRecord,
+  type WrappedVekEnvelopeV1,
 } from '@everywhere-auth/core';
 
 type WorkerRequest =
@@ -29,6 +32,16 @@ type WorkerRequest =
       id: number;
       method: 'verifyPin';
       payload: { pin: string; record: PinHashRecord };
+    }
+  | {
+      id: number;
+      method: 'wrapVek';
+      payload: { vek: Uint8Array; passphrase: string };
+    }
+  | {
+      id: number;
+      method: 'unwrapVek';
+      payload: { envelope: WrappedVekEnvelopeV1; passphrase: string };
     };
 
 type WorkerResponse =
@@ -90,6 +103,22 @@ async function handleMessage(rawData: unknown): Promise<void> {
         result = await verifyPin(payload.pin, payload.record);
         break;
       }
+      case 'wrapVek': {
+        const payload = req.payload as { vek: Uint8Array; passphrase: string };
+        try {
+          result = await wrapVekWithPassphrase(payload.vek, payload.passphrase);
+        } finally {
+          if (payload.vek instanceof Uint8Array) {
+            payload.vek.fill(0);
+          }
+        }
+        break;
+      }
+      case 'unwrapVek': {
+        const payload = req.payload as { envelope: WrappedVekEnvelopeV1; passphrase: string };
+        result = await unwrapVekWithPassphrase(payload.envelope, payload.passphrase);
+        break;
+      }
       default: {
         const response: WorkerResponse = {
           id: req.id,
@@ -103,13 +132,20 @@ async function handleMessage(rawData: unknown): Promise<void> {
 
     const response: WorkerResponse = { id: req.id, ok: true, result };
     if (result instanceof Uint8Array) {
-      const transferable =
-        result.byteOffset === 0 && result.byteLength === result.buffer.byteLength
-          ? result.buffer
-          : result.slice().buffer;
-      workerScope.postMessage({ id: req.id, ok: true, result: new Uint8Array(transferable) }, [
-        transferable,
-      ]);
+      const isWholeBuffer =
+        result.byteOffset === 0 && result.byteLength === result.buffer.byteLength;
+      const copy = isWholeBuffer ? result : result.slice();
+      if (!isWholeBuffer) {
+        result.fill(0);
+      }
+      try {
+        workerScope.postMessage({ id: req.id, ok: true, result: new Uint8Array(copy.buffer) }, [
+          copy.buffer,
+        ]);
+      } catch (postErr) {
+        copy.fill(0);
+        throw postErr;
+      }
     } else {
       workerScope.postMessage(response);
     }

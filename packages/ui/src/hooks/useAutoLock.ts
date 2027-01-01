@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useClock } from '../context/ClockContext.js';
+import { usePlatform } from '../context/PlatformContext.js';
 import { useVault } from '../context/VaultContext.js';
 
 export function useAutoLock(): void {
+  const platform = usePlatform();
   const { status, hasPinLock, autoLockMinutes, lockNow } = useVault();
   const { clock, clockVersion } = useClock();
   const lastActivityRef = useRef<number>(clock.now());
+  const lastNotifiedRef = useRef<number>(0);
 
   useEffect(() => {
     lastActivityRef.current = clock.now();
@@ -18,6 +21,17 @@ export function useAutoLock(): void {
 
     const timeoutMs = autoLockMinutes * 60_000;
     let exactTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const notifyBackground = (force = false) => {
+      const now = clock.now();
+      if (now < lastNotifiedRef.current) {
+        lastNotifiedRef.current = 0;
+      }
+      if (force || now - lastNotifiedRef.current >= 5_000) {
+        lastNotifiedRef.current = now;
+        platform.sessionStorage?.notifyActivity?.(autoLockMinutes);
+      }
+    };
 
     const scheduleCheck = () => {
       clearTimeout(exactTimer);
@@ -50,10 +64,12 @@ export function useAutoLock(): void {
       }
     };
 
+    notifyBackground(true);
     checkTimeout();
 
     const recordActivity = () => {
       lastActivityRef.current = clock.now();
+      notifyBackground(false);
       scheduleCheck();
     };
 
@@ -88,5 +104,5 @@ export function useAutoLock(): void {
         document.removeEventListener('visibilitychange', handleVisibility);
       }
     };
-  }, [status, hasPinLock, autoLockMinutes, clock, clockVersion, lockNow]);
+  }, [status, hasPinLock, autoLockMinutes, clock, clockVersion, lockNow, platform]);
 }

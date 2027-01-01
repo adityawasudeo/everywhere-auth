@@ -13,26 +13,55 @@ export function AppHeader({ searchQuery, onSearchChange, onOpenMenu, onOpenAdd }
 
   return (
     <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex min-h-[60px] max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:flex-nowrap sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            aria-label="Open menu"
-            data-testid="menu-button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-secondary hover:bg-subtle hover:text-primary"
-          >
-            <MenuIcon className="h-5 w-5" />
-          </button>
-          <div className="flex items-center gap-2.5">
-            <AppLogo size="sm" />
-            <h1 className="text-base font-semibold tracking-tight text-primary sm:text-lg">
-              Everywhere Auth
-            </h1>
+      <div className="mx-auto flex min-h-[60px] max-w-[1120px] flex-col gap-2.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center justify-between gap-2 sm:contents">
+          <div className="flex min-w-0 items-center gap-2 sm:order-1 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              aria-label="Open menu"
+              data-testid="menu-button"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-secondary hover:bg-subtle hover:text-primary"
+            >
+              <MenuIcon className="h-5 w-5" />
+            </button>
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+              <AppLogo size="sm" />
+              <h1 className="truncate text-[15px] font-semibold tracking-tight text-primary sm:text-lg">
+                Everywhere Auth
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => void toggleTheme()}
+              aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              data-testid="theme-toggle"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-secondary hover:bg-subtle-hover hover:text-primary"
+            >
+              {resolvedTheme === 'dark' ? (
+                <SunIcon className="h-4 w-4" />
+              ) : (
+                <MoonIcon className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAdd}
+              data-testid="add-account-button"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-medium text-accent-fg hover:bg-accent-hover sm:px-3.5"
+            >
+              <PlusIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">Add Account</span>
+              <span className="sm:hidden">Add</span>
+            </button>
           </div>
         </div>
 
-        <div className="order-3 w-full sm:order-2 sm:max-w-xs sm:flex-1">
+        <div className="w-full sm:order-2 sm:max-w-xs sm:flex-1">
           <div className="relative flex items-center">
             <SearchIcon className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
             <input
@@ -55,33 +84,6 @@ export function AppHeader({ searchQuery, onSearchChange, onOpenMenu, onOpenAdd }
               </button>
             )}
           </div>
-        </div>
-
-        <div className="order-2 flex items-center gap-2 sm:order-3">
-          <button
-            type="button"
-            onClick={() => void toggleTheme()}
-            aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            data-testid="theme-toggle"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-secondary hover:bg-subtle-hover hover:text-primary"
-          >
-            {resolvedTheme === 'dark' ? (
-              <SunIcon className="h-4 w-4" />
-            ) : (
-              <MoonIcon className="h-4 w-4" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAdd}
-            data-testid="add-account-button"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-medium text-accent-fg hover:bg-accent-hover"
-          >
-            <PlusIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Add Account</span>
-            <span className="sm:hidden">Add</span>
-          </button>
         </div>
       </div>
     </header>

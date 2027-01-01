@@ -1,10 +1,14 @@
-export type PlatformKind = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'web';
+export type PlatformKind =
+  'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'web' | 'chrome-extension';
 
 export interface PlatformCapabilities {
   platform: PlatformKind;
   hasLiveQrScanner: boolean;
   hasBiometrics: boolean;
   supportsClipboardAutoClear: boolean;
+  supportsPassphraseVekWrap?: boolean;
+  hasTabQrScanner?: boolean;
+  hasAutofillOverlay?: boolean;
 }
 
 export interface ClockProvider {
@@ -52,6 +56,33 @@ export interface BiometricAuthAdapter {
   authenticate(reason: string): Promise<boolean>;
 }
 
+export interface EphemeralSessionStorageAdapter {
+  getSessionSecret(key: string): Promise<string | null>;
+  setSessionSecret(key: string, value: string): Promise<void>;
+  deleteSessionSecret(key: string): Promise<void>;
+  clearSession(): Promise<void>;
+  onSessionCleared?(listener: () => void): () => void;
+  notifyActivity?(autoLockMinutes: number): void;
+}
+
+export interface ActiveTabContext {
+  hostname: string | null;
+}
+
+export interface BrowserTabAdapter {
+  getActiveTabContext(): Promise<ActiveTabContext>;
+  onActiveTabChanged?(listener: (context: ActiveTabContext) => void): () => void;
+  /** Captures visible active tab via activeTab and decodes QR payload, or throws a user-facing Error if activeTab gesture is required. Returns null if no QR found. */
+  scanActiveTabQr(): Promise<string | null>;
+  /** Opens a local image file picker and decodes a QR code offline. Returns null if cancelled or no QR found. */
+  scanQrImageFile(): Promise<string | null>;
+}
+
+export interface AutofillOverlayAdapter {
+  isEnabled(): Promise<boolean>;
+  setEnabled(enabled: boolean): Promise<boolean>;
+}
+
 export interface PlatformAdapter {
   capabilities: PlatformCapabilities;
   secureStorage: SecureStorageAdapter;
@@ -61,4 +92,7 @@ export interface PlatformAdapter {
   clipboard: ClipboardAdapter;
   biometrics: BiometricAuthAdapter;
   clock: ClockProvider;
+  sessionStorage?: EphemeralSessionStorageAdapter;
+  browserTab?: BrowserTabAdapter;
+  autofillOverlay?: AutofillOverlayAdapter;
 }

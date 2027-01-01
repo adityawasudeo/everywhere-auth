@@ -15,7 +15,11 @@
     "format:check": "prettier --check .",
     "test": "turbo run test",
     "test:e2e": "playwright test",
-    "test:e2e:electron": "playwright test --config=playwright.electron.config.ts"
+    "test:e2e:extension": "playwright test --config=playwright.extension.config.ts",
+    "test:e2e:electron": "playwright test --config=playwright.electron.config.ts",
+    "extension:build:debug": "pnpm --filter @everywhere-auth/extension build:debug",
+    "extension:package:debug": "pnpm --filter @everywhere-auth/extension package:debug",
+    "extension:package": "pnpm --filter @everywhere-auth/extension package"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

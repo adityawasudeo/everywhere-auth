@@ -35,6 +35,7 @@ import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  ImageIcon,
   QrCodeIcon,
 } from './Icons.js';
 import { Modal } from './Modal.js';
@@ -473,6 +474,69 @@ export function QrTransferModal({
     }
   };
 
+  const handleBrowserTabScan = async () => {
+    if (!platform.browserTab || isScanning) return;
+    setReceiveError(null);
+    setReceiveInfo(null);
+    const sessionId = ++sessionIdRef.current;
+    setIsScanning(true);
+    try {
+      const raw = await platform.browserTab.scanActiveTabQr();
+      if (!isMountedRef.current || sessionId !== sessionIdRef.current) {
+        return;
+      }
+      if (!raw) {
+        setReceiveError(
+          'No QR code found on the visible page. Make sure the QR code is in view and try again, or use Scan QR Image.'
+        );
+        return;
+      }
+      ingestPayload(raw);
+    } catch (err) {
+      if (!isMountedRef.current || sessionId !== sessionIdRef.current) {
+        return;
+      }
+      if (err instanceof Error && err.name === 'ActiveTabPermissionError') {
+        setReceiveError(
+          'Click the Everywhere Auth toolbar icon once on this tab to grant one-time scan access, then try again — or use Scan QR Image.'
+        );
+      } else {
+        setReceiveError(err instanceof Error ? err.message : 'Failed to scan current tab.');
+      }
+    } finally {
+      if (isMountedRef.current && sessionId === sessionIdRef.current) {
+        setIsScanning(false);
+      }
+    }
+  };
+
+  const handleQrImageScan = async () => {
+    if (!platform.browserTab || isScanning) return;
+    setReceiveError(null);
+    setReceiveInfo(null);
+    const sessionId = ++sessionIdRef.current;
+    setIsScanning(true);
+    try {
+      const raw = await platform.browserTab.scanQrImageFile();
+      if (!isMountedRef.current || sessionId !== sessionIdRef.current) {
+        return;
+      }
+      if (!raw) {
+        return;
+      }
+      ingestPayload(raw);
+    } catch (err) {
+      if (!isMountedRef.current || sessionId !== sessionIdRef.current) {
+        return;
+      }
+      setReceiveError(err instanceof Error ? err.message : 'Failed to decode QR image.');
+    } finally {
+      if (isMountedRef.current && sessionId === sessionIdRef.current) {
+        setIsScanning(false);
+      }
+    }
+  };
+
   const handleManualSubmit = (event: FormEvent) => {
     event.preventDefault();
     const ok = ingestPayload(manualInput);
@@ -817,6 +881,33 @@ export function QrTransferModal({
                   </button>
                 )}
 
+                {!platform.capabilities.hasLiveQrScanner &&
+                  platform.capabilities.hasTabQrScanner &&
+                  platform.browserTab && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleBrowserTabScan()}
+                        disabled={isScanning}
+                        data-testid="qr-receive-scan-tab"
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                      >
+                        <QrCodeIcon className="h-4 w-4 shrink-0" />
+                        <span>{isScanning ? 'Scanning...' : 'Scan Current Tab'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleQrImageScan()}
+                        disabled={isScanning}
+                        data-testid="qr-receive-scan-image"
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle-hover disabled:opacity-50"
+                      >
+                        <ImageIcon className="h-4 w-4 shrink-0" />
+                        <span>Scan QR Image</span>
+                      </button>
+                    </div>
+                  )}
+
                 <form onSubmit={handleManualSubmit} className="space-y-2.5">
                   <label
                     htmlFor="qr-receive-input"
@@ -841,7 +932,8 @@ export function QrTransferModal({
                     type="submit"
                     data-testid="qr-receive-submit"
                     className={
-                      platform.capabilities.hasLiveQrScanner
+                      platform.capabilities.hasLiveQrScanner ||
+                      (platform.capabilities.hasTabQrScanner && Boolean(platform.browserTab))
                         ? 'inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-border-strong bg-subtle px-4 text-sm font-medium text-primary hover:bg-subtle-hover'
                         : 'inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent-hover'
                     }

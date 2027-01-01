@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ImportSummary } from '@everywhere-auth/core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { matchAccountsForHostname, type ImportSummary } from '@everywhere-auth/core';
 import type { ClockProvider } from '@everywhere-auth/platform';
 import { AccountGrid, type AccountSortBy } from './components/AccountGrid.js';
 import { AddAccountFlow } from './components/AddAccountFlow.js';
@@ -9,13 +9,20 @@ import { CodeDetailModal } from './components/CodeDetailModal.js';
 import { DeleteFlow } from './components/DeleteFlow.js';
 import { ExportModal } from './components/ExportModal.js';
 import { HamburgerMenu } from './components/HamburgerMenu.js';
+import { ShieldIcon } from './components/Icons.js';
 import { ImportModal } from './components/ImportModal.js';
 import { QrTransferModal } from './components/QrTransferModal.js';
 import { SecuritySettingsModal } from './components/SecuritySettingsModal.js';
 import { Toast, type ToastMessage } from './components/Toast.js';
 import { ClockProviderWrapper, type ClockSubscription } from './context/ClockContext.js';
+import { usePlatform } from './context/PlatformContext.js';
 import { ThemeProvider, type ThemePreference } from './context/ThemeContext.js';
-import { VaultProvider, useVault, type CryptoWorkerClient } from './context/VaultContext.js';
+import {
+  SECURITY_BANNER_DISMISSED_KEY,
+  VaultProvider,
+  useVault,
+  type CryptoWorkerClient,
+} from './context/VaultContext.js';
 import { useAutoLock } from './hooks/useAutoLock.js';
 
 export interface AppProps {
@@ -35,8 +42,12 @@ function formatImportSummaryToast(summary: ImportSummary): string {
 }
 
 function WorkspaceShell() {
-  const { status, errorMessage, accounts } = useVault();
+  const platform = usePlatform();
+  const { status, errorMessage, accounts, isPassphraseProtected, wipeGeneration } = useVault();
   useAutoLock();
+
+  const [activeTabHostname, setActiveTabHostname] = useState<string | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<AccountSortBy>('displayName');
@@ -57,6 +68,75 @@ function WorkspaceShell() {
     toastIdRef.current += 1;
     setToast({ id: toastIdRef.current, text, tone });
   }, []);
+
+  useEffect(() => {
+    if (!platform.capabilities.supportsPassphraseVekWrap) {
+      setBannerDismissed(true);
+      return;
+    }
+    let active = true;
+    void platform.secureStorage
+      .getSecret(SECURITY_BANNER_DISMISSED_KEY)
+      .then((val) => {
+        if (active) {
+          setBannerDismissed(val === '1');
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setBannerDismissed(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [platform, wipeGeneration]);
+
+  useEffect(() => {
+    const browserTab = platform.browserTab;
+    if (!browserTab) {
+      setActiveTabHostname(null);
+      return;
+    }
+    let active = true;
+    void browserTab
+      .getActiveTabContext()
+      .then((ctx) => {
+        if (active) {
+          setActiveTabHostname(ctx.hostname);
+        }
+      })
+      .catch(() => undefined);
+
+    const unsubscribe = browserTab.onActiveTabChanged?.((ctx) => {
+      if (active) {
+        setActiveTabHostname(ctx.hostname);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [platform]);
+
+  const matchedAccountIds = useMemo(
+    () =>
+      activeTabHostname ? matchAccountsForHostname(accounts, activeTabHostname) : new Set<string>(),
+    [accounts, activeTabHostname]
+  );
+
+  const showSecurityBanner =
+    platform.capabilities.supportsPassphraseVekWrap === true &&
+    !isPassphraseProtected &&
+    !bannerDismissed;
+
+  const handleDismissBanner = () => {
+    setBannerDismissed(true);
+    void platform.secureStorage
+      .setSecret(SECURITY_BANNER_DISMISSED_KEY, '1')
+      .catch(() => undefined);
+  };
 
   useEffect(() => {
     if (status !== 'unlocked') {
@@ -118,11 +198,47 @@ function WorkspaceShell() {
         onOpenAdd={() => setIsAddOpen(true)}
       />
 
-      <main className="mx-auto max-w-[1120px] bg-canvas px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1120px] space-y-4 bg-canvas px-4 py-6 sm:px-6 lg:px-8">
+        {showSecurityBanner && (
+          <div
+            role="region"
+            aria-label="Vault security recommendation"
+            data-testid="extension-security-banner"
+            className="flex flex-col gap-2.5 rounded-2xl border border-warning-border bg-warning-subtle px-3.5 py-3 text-xs text-warning-text sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
+          >
+            <div className="flex min-w-0 items-start gap-2.5 sm:flex-1 sm:items-center">
+              <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" />
+              <p className="min-w-0 leading-relaxed font-medium">
+                Stored locally in Chrome. Add an optional passphrase for stronger disk encryption.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+              <button
+                type="button"
+                onClick={() => setIsSecurityOpen(true)}
+                data-testid="banner-set-passphrase"
+                className="inline-flex min-h-[32px] items-center rounded-lg bg-accent px-3 text-xs font-medium text-accent-fg hover:bg-accent-hover"
+              >
+                Set Passphrase
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissBanner}
+                data-testid="banner-dismiss"
+                className="inline-flex min-h-[32px] items-center rounded-lg border border-warning-border bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <AccountGrid
           accounts={accounts}
           searchQuery={searchQuery}
           sortBy={sortBy}
+          activeTabHostname={activeTabHostname}
+          matchedAccountIds={matchedAccountIds}
           onSortChange={setSortBy}
           onClearSearch={() => setSearchQuery('')}
           onSelectAccount={(acc) => setSelectedAccountId(acc.id)}

@@ -71,6 +71,7 @@ export function AddAccountFlow({
           onSubmit={handleSubmit}
           onCancel={handleClose}
           onBackToQr={capabilities.hasLiveQrScanner ? () => setMode('qr') : undefined}
+          onMigrationScanned={onMigrationScanned}
         />
       )}
     </Modal>

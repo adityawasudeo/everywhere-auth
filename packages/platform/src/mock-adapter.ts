@@ -1,7 +1,11 @@
 import { SystemClock } from './clock.js';
 import type {
+  ActiveTabContext,
+  AutofillOverlayAdapter,
+  BrowserTabAdapter,
   CameraPermissionStatus,
   ClockProvider,
+  EphemeralSessionStorageAdapter,
   PickedFile,
   PlatformAdapter,
   PlatformCapabilities,
@@ -22,6 +26,13 @@ export interface MockPlatformControls {
   getLastCopiedText(): string | null;
   setBiometricsAvailable(available: boolean): void;
   setNextBiometricResult(result: boolean): void;
+  getSessionSecret(key: string): string | null;
+  clearSessionAndNotify(): void;
+  getLastNotifiedAutoLockMinutes(): number | null;
+  setActiveTabHostname(hostname: string | null): void;
+  setNextTabQrResult(result: string | Error | null): void;
+  setNextQrImageResult(result: string | Error | null): void;
+  setAutofillOverlayGrantResult(grant: boolean): void;
 }
 
 export interface MockPlatformAdapter extends PlatformAdapter {
@@ -50,6 +61,16 @@ export function createMockPlatformAdapter(
   const clock = options.clock ?? new SystemClock();
 
   const secrets = new Map<string, string>();
+  const sessionSecrets = new Map<string, string>();
+  const sessionClearedListeners = new Set<() => void>();
+  const activeTabListeners = new Set<(context: ActiveTabContext) => void>();
+  let lastNotifiedAutoLockMinutes: number | null = null;
+  let activeTabHostname: string | null = null;
+  let nextTabQrResult: string | Error | null = null;
+  let nextQrImageResult: string | Error | null = null;
+  let autofillOverlayEnabled = false;
+  let autofillOverlayGrantResult = true;
+
   let encryptedVault: Uint8Array | null = null;
   let lastSavedFile: SavedFileRecord | null = null;
   let nextPickedFile: PickedFile | null = null;
@@ -59,9 +80,88 @@ export function createMockPlatformAdapter(
   let biometricsAvailable = capabilities.hasBiometrics;
   let nextBiometricResult = false;
 
+  const sessionStorage: EphemeralSessionStorageAdapter | undefined =
+    capabilities.supportsPassphraseVekWrap
+      ? {
+          async getSessionSecret(key: string): Promise<string | null> {
+            return sessionSecrets.get(key) ?? null;
+          },
+          async setSessionSecret(key: string, value: string): Promise<void> {
+            sessionSecrets.set(key, value);
+          },
+          async deleteSessionSecret(key: string): Promise<void> {
+            sessionSecrets.delete(key);
+          },
+          async clearSession(): Promise<void> {
+            sessionSecrets.clear();
+          },
+          onSessionCleared(listener: () => void): () => void {
+            sessionClearedListeners.add(listener);
+            return () => {
+              sessionClearedListeners.delete(listener);
+            };
+          },
+          notifyActivity(autoLockMinutes: number): void {
+            lastNotifiedAutoLockMinutes = autoLockMinutes;
+          },
+        }
+      : undefined;
+
+  const browserTab: BrowserTabAdapter | undefined = capabilities.hasTabQrScanner
+    ? {
+        async getActiveTabContext(): Promise<ActiveTabContext> {
+          return { hostname: activeTabHostname };
+        },
+        onActiveTabChanged(listener: (context: ActiveTabContext) => void): () => void {
+          activeTabListeners.add(listener);
+          return () => {
+            activeTabListeners.delete(listener);
+          };
+        },
+        async scanActiveTabQr(): Promise<string | null> {
+          const result = nextTabQrResult;
+          nextTabQrResult = null;
+          if (result instanceof Error) {
+            throw result;
+          }
+          return result;
+        },
+        async scanQrImageFile(): Promise<string | null> {
+          const result = nextQrImageResult;
+          nextQrImageResult = null;
+          if (result instanceof Error) {
+            throw result;
+          }
+          return result;
+        },
+      }
+    : undefined;
+
+  const autofillOverlay: AutofillOverlayAdapter | undefined = capabilities.hasAutofillOverlay
+    ? {
+        async isEnabled(): Promise<boolean> {
+          return autofillOverlayEnabled;
+        },
+        async setEnabled(enabled: boolean): Promise<boolean> {
+          if (!enabled) {
+            autofillOverlayEnabled = false;
+            return false;
+          }
+          if (!autofillOverlayGrantResult) {
+            return false;
+          }
+          autofillOverlayEnabled = true;
+          return true;
+        },
+      }
+    : undefined;
+
   return {
     capabilities,
     clock,
+    ...(sessionStorage ? { sessionStorage } : {}),
+    ...(browserTab ? { browserTab } : {}),
+    ...(autofillOverlay ? { autofillOverlay } : {}),
     secureStorage: {
       async getSecret(key: string): Promise<string | null> {
         return secrets.get(key) ?? null;
@@ -165,6 +265,33 @@ export function createMockPlatformAdapter(
       },
       setNextBiometricResult(result: boolean): void {
         nextBiometricResult = result;
+      },
+      getSessionSecret(key: string): string | null {
+        return sessionSecrets.get(key) ?? null;
+      },
+      clearSessionAndNotify(): void {
+        sessionSecrets.clear();
+        for (const listener of sessionClearedListeners) {
+          listener();
+        }
+      },
+      getLastNotifiedAutoLockMinutes(): number | null {
+        return lastNotifiedAutoLockMinutes;
+      },
+      setActiveTabHostname(hostname: string | null): void {
+        activeTabHostname = hostname;
+        for (const listener of activeTabListeners) {
+          listener({ hostname });
+        }
+      },
+      setNextTabQrResult(result: string | Error | null): void {
+        nextTabQrResult = result;
+      },
+      setNextQrImageResult(result: string | Error | null): void {
+        nextQrImageResult = result;
+      },
+      setAutofillOverlayGrantResult(grant: boolean): void {
+        autofillOverlayGrantResult = grant;
       },
     },
   };

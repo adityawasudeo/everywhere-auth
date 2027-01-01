@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   DEFAULT_TOTP_PERIOD,
   MAX_ACCOUNT_ID_LENGTH,
@@ -6,6 +6,7 @@ import {
   MAX_ISSUER_LENGTH,
   MAX_TOTP_PERIOD,
   MIN_TOTP_PERIOD,
+  isOtpAuthMigrationUri,
   isWeakSecretLength,
   matchBrand,
   normalizeBase32,
@@ -19,7 +20,16 @@ import {
 import { usePlatform } from '../context/PlatformContext.js';
 import { useOtpCode } from '../hooks/useOtpCode.js';
 import { CountdownBar } from './CountdownBar.js';
-import { AlertIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, PlusIcon } from './Icons.js';
+import {
+  AlertIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  CopyIcon,
+  ImageIcon,
+  PlusIcon,
+  QrCodeIcon,
+} from './Icons.js';
 import { ServiceIcon } from './ServiceIcon.js';
 
 export interface ManualEntryFormProps {
@@ -27,6 +37,7 @@ export interface ManualEntryFormProps {
   onSubmit: (input: CreateAccountInput) => Promise<void>;
   onCancel: () => void;
   onBackToQr?: () => void;
+  onMigrationScanned?: (rawUri: string) => void;
 }
 
 export function ManualEntryForm({
@@ -34,8 +45,19 @@ export function ManualEntryForm({
   onSubmit,
   onCancel,
   onBackToQr,
+  onMigrationScanned,
 }: ManualEntryFormProps) {
   const platform = usePlatform();
+  const canScanTabQr = Boolean(platform.capabilities.hasTabQrScanner && platform.browserTab);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [isScanningQr, setIsScanningQr] = useState(false);
   const [displayName, setDisplayName] = useState(
     initialData ? initialData.issuer || initialData.accountId || 'Account' : ''
   );
@@ -182,6 +204,89 @@ export function ManualEntryForm({
     }
   };
 
+  const applyDecodedQr = (raw: string) => {
+    const trimmed = raw.trim();
+    if (isOtpAuthMigrationUri(trimmed)) {
+      if (onMigrationScanned) {
+        onMigrationScanned(trimmed);
+        return;
+      }
+      setScanError('Google Authenticator migration QR detected. Open Bulk QR Transfer to import.');
+      return;
+    }
+    try {
+      const parsed = parseOtpAuthUri(trimmed);
+      setIssuer(parsed.issuer);
+      setAccountId(parsed.accountId);
+      setDisplayName(parsed.issuer || parsed.accountId || 'Account');
+      setDisplayNameTouched(true);
+      setSecret(parsed.secret);
+      setType(parsed.type);
+      setAlgorithm(parsed.algorithm);
+      setDigits(parsed.digits);
+      setPeriodText(String(parsed.period));
+      setCounterText(String(parsed.counter ?? 0));
+      setSecretTouched(true);
+      setScanError(null);
+      setSubmitError(null);
+    } catch (err) {
+      setScanError(
+        err instanceof Error ? err.message : 'QR code does not contain a valid 2FA URI.'
+      );
+    }
+  };
+
+  const handleScanActiveTab = async () => {
+    if (!platform.browserTab || isScanningQr) return;
+    setScanError(null);
+    setIsScanningQr(true);
+    try {
+      const raw = await platform.browserTab.scanActiveTabQr();
+      if (!mountedRef.current) return;
+      if (!raw) {
+        setScanError(
+          'No QR code found on the visible page. Make sure the QR code is in view and try again, or use Scan QR Image.'
+        );
+        return;
+      }
+      applyDecodedQr(raw);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      if (err instanceof Error && err.name === 'ActiveTabPermissionError') {
+        setScanError(
+          'Click the Everywhere Auth toolbar icon once on this tab to grant one-time scan access, then try again — or use Scan QR Image.'
+        );
+      } else {
+        setScanError(err instanceof Error ? err.message : 'Failed to scan current tab.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setIsScanningQr(false);
+      }
+    }
+  };
+
+  const handleScanQrImage = async () => {
+    if (!platform.browserTab || isScanningQr) return;
+    setScanError(null);
+    setIsScanningQr(true);
+    try {
+      const raw = await platform.browserTab.scanQrImageFile();
+      if (!mountedRef.current) return;
+      if (!raw) {
+        return;
+      }
+      applyDecodedQr(raw);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setScanError(err instanceof Error ? err.message : 'Failed to decode QR image.');
+    } finally {
+      if (mountedRef.current) {
+        setIsScanningQr(false);
+      }
+    }
+  };
+
   const handleSecretChange = (rawValue: string) => {
     setSubmitError(null);
     setSecret(rawValue);
@@ -267,6 +372,43 @@ export function ManualEntryForm({
       </div>
 
       <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-6 pb-4">
+        {canScanTabQr && (
+          <div className="space-y-2.5 rounded-xl border border-border-subtle bg-subtle p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isScanningQr}
+                onClick={() => void handleScanActiveTab()}
+                data-testid="scan-active-tab-qr"
+                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+              >
+                <QrCodeIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{isScanningQr ? 'Scanning...' : 'Scan Current Tab'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isScanningQr}
+                onClick={() => void handleScanQrImage()}
+                data-testid="scan-qr-image"
+                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle-hover disabled:opacity-50"
+              >
+                <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>Scan QR Image</span>
+              </button>
+            </div>
+            {scanError && (
+              <div
+                role="alert"
+                data-testid="tab-qr-error"
+                className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs leading-relaxed text-danger-text"
+              >
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{scanError}</span>
+              </div>
+            )}
+          </div>
+        )}
+
         <div>
           <label htmlFor="ewa-display-name" className="block text-xs font-medium text-secondary">
             Display Name <span className="text-muted">(optional)</span>

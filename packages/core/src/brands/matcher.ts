@@ -1,5 +1,9 @@
+import type { AccountRecord } from '../vault/schema.js';
 import { BRAND_CATALOG, type BrandDefinition } from './catalog.js';
 import { pickContrastingForeground } from './contrast.js';
+import { normalizeHostname } from './hostname.js';
+
+export { normalizeHostname };
 
 export interface BrandMatchInput {
   brandSlug?: string;
@@ -208,4 +212,227 @@ export function matchBrand(input: BrandMatchInput): ResolvedBrand {
     monogram: computeMonogram(rawLabel),
     matched: false,
   };
+}
+
+const TWO_PART_PUBLIC_SUFFIXES = new Set([
+  'co.uk',
+  'org.uk',
+  'ac.uk',
+  'com.au',
+  'net.au',
+  'co.jp',
+  'co.in',
+  'com.br',
+  'com.sg',
+  'co.nz',
+  'com.mx',
+]);
+
+// Secondary authentic login/regional domains for catalog brands that authenticate on parent domains
+const RELATED_BRAND_DOMAINS: Readonly<Record<string, readonly string[]>> = {
+  gmail: ['google.com'],
+  outlook: ['microsoft.com', 'microsoftonline.com', 'office.com'],
+  aws: ['amazonaws.com', 'awsapps.com'],
+  amazon: ['amazon.de', 'amazon.fr', 'amazon.ca', 'amazon.co.jp', 'amazon.in', 'amazon.com.au'],
+};
+
+const GENERIC_EMAIL_PROVIDER_SLUGS = new Map<string, ReadonlySet<string>>([
+  ['gmail.com', new Set(['google', 'gmail'])],
+  ['googlemail.com', new Set(['google', 'gmail'])],
+  ['outlook.com', new Set(['microsoft', 'outlook'])],
+  ['hotmail.com', new Set(['microsoft', 'outlook'])],
+  ['live.com', new Set(['microsoft', 'outlook'])],
+  ['yahoo.com', new Set(['yahoo'])],
+  ['icloud.com', new Set(['apple'])],
+  ['proton.me', new Set(['proton'])],
+  ['protonmail.com', new Set(['proton'])],
+]);
+
+function hostnameMatchesDomain(hostname: string, domain: string): boolean {
+  const normalizedDomain = domain.toLowerCase().replace(/\.+$/, '');
+  return hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`);
+}
+
+function extractPrimaryLabel(hostname: string): string | null {
+  const parts = hostname.split('.').filter(Boolean);
+  if (parts.length < 2) {
+    return null;
+  }
+  const lastTwo = `${parts[parts.length - 2]}.${parts[parts.length - 1]}`;
+  if (TWO_PART_PUBLIC_SUFFIXES.has(lastTwo)) {
+    if (parts.length < 3) {
+      return null;
+    }
+    const label = parts[parts.length - 3];
+    return label && label.length >= 3 ? label : null;
+  }
+  const label = parts[parts.length - 2];
+  if (!label || label.length < 3) {
+    return null;
+  }
+  return label;
+}
+
+/**
+ * Returns the set of active account IDs matching the given browser hostname.
+ * Pure, deterministic, and strictly offline.
+ */
+export function matchAccountsForHostname(
+  accounts: readonly AccountRecord[],
+  hostname: string | null | undefined
+): Set<string> {
+  const matchedIds = new Set<string>();
+  const normalizedHost = normalizeHostname(hostname);
+  if (!normalizedHost) {
+    return matchedIds;
+  }
+
+  const primaryLabel = extractPrimaryLabel(normalizedHost);
+  const primaryLabelPattern =
+    primaryLabel !== null
+      ? new RegExp(`(^|[^a-z0-9])${escapeRegExp(primaryLabel)}($|[^a-z0-9])`, 'i')
+      : null;
+
+  for (const account of accounts) {
+    if (account.deletedAt !== null) {
+      continue;
+    }
+
+    const resolvedBrand = matchBrand({
+      brandSlug: account.brandSlug,
+      issuer: account.issuer,
+      accountId: account.accountId,
+      displayName: account.displayName,
+    });
+
+    // Rule 1: Catalog Domain (including authentic related login/regional domains)
+    if (resolvedBrand.slug !== null) {
+      const slugLower = resolvedBrand.slug.toLowerCase();
+      const brandDef = SLUG_MAP.get(slugLower);
+      const relatedDomains = RELATED_BRAND_DOMAINS[slugLower];
+      if (
+        brandDef?.domains.some((d) => hostnameMatchesDomain(normalizedHost, d)) ||
+        relatedDomains?.some((d) => hostnameMatchesDomain(normalizedHost, d))
+      ) {
+        matchedIds.add(account.id);
+        continue;
+      }
+    }
+
+    // Rule 2: Account Email Domain
+    const emailDomain = extractDomain(account.accountId);
+    if (emailDomain && hostnameMatchesDomain(normalizedHost, emailDomain)) {
+      const genericProviderSlugs = GENERIC_EMAIL_PROVIDER_SLUGS.get(emailDomain);
+      if (
+        genericProviderSlugs === undefined ||
+        (resolvedBrand.slug !== null && genericProviderSlugs.has(resolvedBrand.slug))
+      ) {
+        matchedIds.add(account.id);
+        continue;
+      }
+    }
+
+    // Rule 3: Primary Label vs. Issuer / DisplayName
+    // Gated on unknown/custom brands (`slug === null`) so known catalog brands
+    // never match lookalike phishing TLDs (e.g. `github.xyz` or `paypal.shop`).
+    if (
+      resolvedBrand.slug === null &&
+      primaryLabelPattern !== null &&
+      (primaryLabelPattern.test(account.issuer) || primaryLabelPattern.test(account.displayName))
+    ) {
+      matchedIds.add(account.id);
+    }
+  }
+
+  return matchedIds;
+}
+
+export interface RankedAccountMatch {
+  account: AccountRecord;
+  exactMatch: boolean;
+}
+
+const GENERIC_EMAIL_LOCAL_PARTS = new Set(['admin', 'root', 'user', 'info', 'test', 'support']);
+
+/**
+ * Matches active accounts for a hostname (enforcing all anti-phishing rules) and ranks
+ * exact account-hint matches (email, username, AWS account ID/alias) first.
+ */
+export function rankAccountsForPage(
+  accounts: readonly AccountRecord[],
+  hostname: string | null | undefined,
+  hints?: readonly string[]
+): RankedAccountMatch[] {
+  const matchedIds = matchAccountsForHostname(accounts, hostname);
+  if (matchedIds.size === 0) {
+    return [];
+  }
+
+  const normalizedHints: string[] = [];
+  if (hints && hints.length > 0) {
+    const seen = new Set<string>();
+    for (const raw of hints) {
+      if (normalizedHints.length >= 20) {
+        break;
+      }
+      const cleaned = raw.trim().toLowerCase();
+      if (cleaned.length < 3 || cleaned.length > 128 || seen.has(cleaned)) {
+        continue;
+      }
+      seen.add(cleaned);
+      normalizedHints.push(cleaned);
+    }
+  }
+
+  const ranked: RankedAccountMatch[] = [];
+  for (const account of accounts) {
+    if (!matchedIds.has(account.id)) {
+      continue;
+    }
+
+    const acctId = account.accountId.trim().toLowerCase();
+    const dispName = account.displayName.trim().toLowerCase();
+    const atIdx = acctId.indexOf('@');
+    const emailLocal = atIdx > 0 ? acctId.slice(0, atIdx) : null;
+
+    let exactMatch = false;
+    for (const hint of normalizedHints) {
+      if (acctId.length >= 3 && hint === acctId) {
+        exactMatch = true;
+        break;
+      }
+      if (
+        emailLocal !== null &&
+        emailLocal.length >= 4 &&
+        !GENERIC_EMAIL_LOCAL_PARTS.has(emailLocal) &&
+        hint === emailLocal
+      ) {
+        exactMatch = true;
+        break;
+      }
+      if (hint.length >= 4 && dispName.includes(hint)) {
+        exactMatch = true;
+        break;
+      }
+      if (acctId.length >= 4 && hint.includes(acctId)) {
+        exactMatch = true;
+        break;
+      }
+    }
+
+    ranked.push({ account, exactMatch });
+  }
+
+  ranked.sort((a, b) => {
+    if (a.exactMatch !== b.exactMatch) {
+      return a.exactMatch ? -1 : 1;
+    }
+    const nameCmp = a.account.displayName.localeCompare(b.account.displayName);
+    if (nameCmp !== 0) {
+      return nameCmp;
+    }
+    return a.account.id.localeCompare(b.account.id);
+  });
+
+  return ranked;
 }

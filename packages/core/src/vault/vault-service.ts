@@ -110,6 +110,53 @@ export class VaultService {
     }
   }
 
+  /**
+   * Initialize or unlock the vault using a caller-supplied 256-bit VEK
+   * (used when the VEK is managed externally, e.g. passphrase-wrapped + session-cached).
+   * Does NOT read or write `VEK_STORAGE_KEY` in `secureStorage`.
+   */
+  async initializeWithVek(vekBytes: Uint8Array): Promise<VaultPayloadV1> {
+    if (vekBytes.byteLength !== AES_GCM_KEY_BYTES) {
+      throw new VaultCryptoError(`Invalid VEK length: expected ${AES_GCM_KEY_BYTES} bytes`);
+    }
+
+    const vek = new Uint8Array(vekBytes);
+    try {
+      const encryptedBytes = await this.platform.vaultStorage.readEncryptedVault();
+      let loadedVault: VaultPayloadV1;
+      if (encryptedBytes === null) {
+        loadedVault = {
+          schemaVersion: 1,
+          vaultId: this.generateId(),
+          accounts: [],
+        };
+        const encoded = await encodeVaultEnvelope(loadedVault, vek);
+        await this.platform.vaultStorage.writeEncryptedVault(encoded);
+      } else {
+        loadedVault = await decodeVaultEnvelope(encryptedBytes, vek);
+      }
+
+      if (this.vek !== null) {
+        zeroize(this.vek);
+      }
+      this.vek = vek;
+      this.vault = loadedVault;
+      return cloneVault(loadedVault);
+    } catch (err) {
+      zeroize(vek);
+      throw err;
+    }
+  }
+
+  /**
+   * Returns a fresh copy of the active 256-bit VEK while unlocked.
+   * Callers MUST zeroize the returned buffer after wrapping or caching.
+   */
+  exportVekCopy(): Uint8Array {
+    const { vek } = this.requireUnlocked();
+    return new Uint8Array(vek);
+  }
+
   /** Zeroize in-memory VEK and clear unlocked vault state. */
   lock(): void {
     if (this.vek !== null) {

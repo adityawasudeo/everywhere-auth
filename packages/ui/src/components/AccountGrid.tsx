@@ -10,6 +10,8 @@ export interface AccountGridProps {
   accounts: readonly AccountRecord[];
   searchQuery: string;
   sortBy: AccountSortBy;
+  activeTabHostname?: string | null;
+  matchedAccountIds?: ReadonlySet<string>;
   onSortChange: (sort: AccountSortBy) => void;
   onClearSearch: () => void;
   onSelectAccount: (account: AccountRecord) => void;
@@ -21,6 +23,8 @@ export function AccountGrid({
   accounts,
   searchQuery,
   sortBy,
+  activeTabHostname,
+  matchedAccountIds,
   onSortChange,
   onClearSearch,
   onSelectAccount,
@@ -56,6 +60,25 @@ export function AccountGrid({
 
     return list;
   }, [accounts, searchQuery, sortBy]);
+
+  const showSuggestedGrouping =
+    Boolean(activeTabHostname) &&
+    Boolean(matchedAccountIds && matchedAccountIds.size > 0) &&
+    searchQuery.trim() === '';
+
+  const suggestedAccounts = useMemo(() => {
+    if (!showSuggestedGrouping || !matchedAccountIds) {
+      return [];
+    }
+    return filteredAndSorted.filter((a) => matchedAccountIds.has(a.id));
+  }, [showSuggestedGrouping, matchedAccountIds, filteredAndSorted]);
+
+  const otherAccounts = useMemo(() => {
+    if (!showSuggestedGrouping || !matchedAccountIds) {
+      return filteredAndSorted;
+    }
+    return filteredAndSorted.filter((a) => !matchedAccountIds.has(a.id));
+  }, [showSuggestedGrouping, matchedAccountIds, filteredAndSorted]);
 
   if (accounts.length === 0) {
     return <EmptyState onAddAccount={onAddAccount} onImportBackup={onImportBackup} />;
@@ -105,6 +128,35 @@ export function AccountGrid({
           >
             Clear search
           </button>
+        </div>
+      ) : showSuggestedGrouping && suggestedAccounts.length > 0 ? (
+        <div data-testid="account-grid" className="space-y-6">
+          <div data-testid="suggested-accounts-section" className="space-y-2.5">
+            <h2
+              title={`Suggested for ${activeTabHostname}`}
+              className="truncate text-xs font-semibold tracking-wide text-accent-text uppercase"
+            >
+              Suggested for {activeTabHostname}
+            </h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              {suggestedAccounts.map((account) => (
+                <AccountTile key={account.id} account={account} onSelect={onSelectAccount} />
+              ))}
+            </div>
+          </div>
+
+          {otherAccounts.length > 0 && (
+            <div data-testid="other-accounts-section" className="space-y-2.5">
+              <h2 className="text-xs font-semibold tracking-wide text-secondary uppercase">
+                Other Accounts
+              </h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                {otherAccounts.map((account) => (
+                  <AccountTile key={account.id} account={account} onSelect={onSelectAccount} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div

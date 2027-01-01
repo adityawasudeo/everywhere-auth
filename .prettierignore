@@ -1,4 +1,5 @@
 dist
+dist-debug
 dist-e2e
 client-dist
 release

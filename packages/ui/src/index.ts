@@ -25,6 +25,8 @@ export {
 export {
   AUTOLOCK_MINUTES_STORAGE_KEY,
   PIN_HASH_STORAGE_KEY,
+  SECURITY_BANNER_DISMISSED_KEY,
+  SESSION_VEK_STORAGE_KEY,
   VaultProvider,
   useVault,
   type CryptoWorkerClient,
