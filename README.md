@@ -1,6 +1,10 @@
-# Everywhere Auth
+<p align="center">
+  <img src="apps/extension/public/icons/icon-128.png" alt="Everywhere Auth logo" width="88" height="88" />
+</p>
 
-**Stop reaching for your phone just to log in.**
+<h1 align="center">Everywhere Auth</h1>
+
+<p align="center"><strong>Stop reaching for your phone just to log in.</strong></p>
 
 Your 2FA codes—on your laptop, your phone, and right inside Chrome. Fast, offline, and completely yours.
 
