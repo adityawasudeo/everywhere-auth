@@ -17,7 +17,7 @@ export const VAULT_ENC_STORAGE_KEY = 'ewa_vault_enc_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
 export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
 export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
-export const AUTOFILL_ORIGINS = ['https://*/*', 'http://*/*'] as const;
+export const AUTOFILL_ORIGINS = ['<all_urls>'] as const;
 const MAX_PICKED_FILE_BYTES = 16 * 1024 * 1024;
 const DEFAULT_CLIPBOARD_AUTO_CLEAR_MS = 30_000;
 const VALID_SECURE_STORAGE_KEY_RE = /^ewa_[a-z0-9_]+$/;
@@ -401,6 +401,16 @@ export function createChromeExtensionAdapter(
         };
       },
       async scanActiveTabQr(): Promise<string | null> {
+        // Call permissions.request() synchronously BEFORE any await so Chrome preserves
+        // the user-gesture token. Resolves immediately with no prompt if already granted.
+        if (api.permissions?.request) {
+          const granted = await api.permissions
+            .request({ origins: [...AUTOFILL_ORIGINS] })
+            .catch(() => false);
+          if (!granted) {
+            throw new ActiveTabPermissionError();
+          }
+        }
         const tabs = await api.tabs.query({ active: true, currentWindow: true });
         const windowId = tabs[0]?.windowId;
         if (typeof windowId !== 'number') {

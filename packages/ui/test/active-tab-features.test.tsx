@@ -91,7 +91,7 @@ describe('Chrome Extension activeTab Domain Sorting & Browser QR Capture', () =>
     adapter.mockControls.setNextTabQrResult(permErr);
     await user.click(screen.getByTestId('scan-active-tab-qr'));
     expect(await screen.findByTestId('tab-qr-error')).toHaveTextContent(
-      'Click the Everywhere Auth toolbar icon once on this tab'
+      'Site access is required to scan the current tab'
     );
 
     // 2. Scan Current Tab with valid otpauth:// pre-fills form and renders live preview

@@ -34,7 +34,7 @@ export const ALLOWED_EXTENSION_PERMISSIONS = [
   'scripting',
 ] as const;
 
-export const OPTIONAL_HOST_PERMISSIONS = ['https://*/*', 'http://*/*'] as const;
+export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
 
 export const EXTENSION_CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none';";

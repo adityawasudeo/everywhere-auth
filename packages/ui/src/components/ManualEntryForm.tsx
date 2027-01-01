@@ -254,7 +254,7 @@ export function ManualEntryForm({
       if (!mountedRef.current) return;
       if (err instanceof Error && err.name === 'ActiveTabPermissionError') {
         setScanError(
-          'Click the Everywhere Auth toolbar icon once on this tab to grant one-time scan access, then try again — or use Scan QR Image.'
+          'Site access is required to scan the current tab (Chrome internal pages cannot be captured). Allow access when prompted, or use Scan QR Image.'
         );
       } else {
         setScanError(err instanceof Error ? err.message : 'Failed to scan current tab.');

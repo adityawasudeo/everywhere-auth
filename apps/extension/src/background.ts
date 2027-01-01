@@ -19,7 +19,7 @@ export const RAW_VEK_STORAGE_KEY = 'ewa_vek_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
 export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
 export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
-export const AUTOFILL_ORIGINS = ['https://*/*', 'http://*/*'] as const;
+export const AUTOFILL_ORIGINS = ['<all_urls>'] as const;
 
 const VALID_AUTOLOCK_MINUTES = new Set([1, 2, 5, 15]);
 const MAX_HINTS = 20;

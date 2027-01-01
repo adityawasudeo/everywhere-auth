@@ -11,7 +11,7 @@ const DATA_URL_RE = /^data:(image\/(?:png|jpeg|webp|gif|bmp));base64,([A-Za-z0-9
 
 export class ActiveTabPermissionError extends Error {
   constructor(
-    message = 'Click the Everywhere Auth toolbar icon once on this tab to grant one-time scan access.'
+    message = 'Site access is required to scan the current tab (Chrome internal pages cannot be captured). Allow access when prompted, or use Scan QR Image.'
   ) {
     super(message);
     this.name = 'ActiveTabPermissionError';
