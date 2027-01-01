@@ -11,7 +11,7 @@ import {
   utf8ToBytes,
 } from '@everywhere-auth/core';
 import { ControllableTestClock, createMockPlatformAdapter } from '@everywhere-auth/platform';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App.js';
@@ -118,7 +118,7 @@ describe('QR Transfer Modal & Google Migration UI', () => {
 
     // Verify custom displayName survives Send -> Receive QR transfer round-trip in UI
     await user.click(screen.getByTestId('qr-tab-receive'));
-    await user.type(screen.getByTestId('qr-receive-input'), copied!);
+    fireEvent.change(screen.getByTestId('qr-receive-input'), { target: { value: copied! } });
     await user.click(screen.getByTestId('qr-receive-submit'));
     await user.click(screen.getByTestId('confirm-import'));
     await waitFor(() => expect(screen.getAllByTestId('account-tile')).toHaveLength(4));
@@ -176,7 +176,7 @@ describe('QR Transfer Modal & Google Migration UI', () => {
     await user.click(screen.getByTestId('menu-button'));
     await user.click(screen.getByTestId('menu-qr-transfer'));
     await user.click(screen.getByTestId('qr-tab-receive'));
-    await user.type(screen.getByTestId('qr-receive-input'), seedUri);
+    fireEvent.change(screen.getByTestId('qr-receive-input'), { target: { value: seedUri } });
     await user.click(screen.getByTestId('qr-receive-submit'));
     await user.click(screen.getByTestId('confirm-import'));
     await waitFor(() => expect(screen.getAllByTestId('account-tile')).toHaveLength(12));
@@ -438,18 +438,18 @@ describe('QR Transfer Modal & Google Migration UI', () => {
     await user.click(screen.getByTestId('qr-tab-receive'));
 
     // 1. All-skipped single-batch migration reports error without locking assembler
-    await user.type(screen.getByTestId('qr-receive-input'), allSkippedUri);
+    fireEvent.change(screen.getByTestId('qr-receive-input'), { target: { value: allSkippedUri } });
     await user.click(screen.getByTestId('qr-receive-submit'));
     expect(screen.getByTestId('qr-receive-error')).toHaveTextContent(/No supported accounts/i);
 
     // 2. Subsequent valid multi-batch migration works cleanly (assembler was reset)
     await user.clear(screen.getByTestId('qr-receive-input'));
-    await user.type(screen.getByTestId('qr-receive-input'), batch0);
+    fireEvent.change(screen.getByTestId('qr-receive-input'), { target: { value: batch0 } });
     await user.click(screen.getByTestId('qr-receive-submit'));
     expect(screen.getByText(/1 of 2 Google Authenticator QR codes scanned/i)).toBeInTheDocument();
 
     // 3. Unrelated 1-of-1 migration triggers batch_mismatch WITHOUT overwriting batchSize=2 or hiding partial import
-    await user.type(screen.getByTestId('qr-receive-input'), unrelatedBatch);
+    fireEvent.change(screen.getByTestId('qr-receive-input'), { target: { value: unrelatedBatch } });
     await user.click(screen.getByTestId('qr-receive-submit'));
     expect(screen.getByTestId('qr-receive-error')).toHaveTextContent(/different export batch/i);
     expect(screen.getByText(/1 of 2 Google Authenticator QR codes scanned/i)).toBeInTheDocument();
