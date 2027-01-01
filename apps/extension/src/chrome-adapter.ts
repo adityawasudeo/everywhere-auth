@@ -17,7 +17,10 @@ export const VAULT_ENC_STORAGE_KEY = 'ewa_vault_enc_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
 export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
 export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
-export const AUTOFILL_ORIGINS = ['<all_urls>'] as const;
+/** Requested/removed via optional_host_permissions (required by chrome.tabs.captureVisibleTab). */
+export const REQUESTED_HOST_ORIGINS = ['<all_urls>'] as const;
+/** Checked via permissions.contains() and matched in registerContentScripts (avoids withheld file:///*). */
+export const WEB_HOST_ORIGINS = ['https://*/*', 'http://*/*'] as const;
 const MAX_PICKED_FILE_BYTES = 16 * 1024 * 1024;
 const DEFAULT_CLIPBOARD_AUTO_CLEAR_MS = 30_000;
 const VALID_SECURE_STORAGE_KEY_RE = /^ewa_[a-z0-9_]+$/;
@@ -77,7 +80,9 @@ export interface ChromeApiLike {
     };
   };
   tabs: {
-    query(queryInfo: chrome.tabs.QueryInfo): Promise<Array<{ url?: string; windowId?: number }>>;
+    query(
+      queryInfo: chrome.tabs.QueryInfo
+    ): Promise<Array<{ id?: number; url?: string; windowId?: number }>>;
     captureVisibleTab(windowId: number, options: { format: 'png' }): Promise<string>;
   };
   permissions?: {
@@ -97,6 +102,7 @@ export interface ChromeApiLike {
       }>
     ): Promise<void>;
     unregisterContentScripts(filter?: { ids?: string[] }): Promise<void>;
+    executeScript?(injection: { target: { tabId: number }; files: string[] }): Promise<unknown>;
   };
 }
 
@@ -182,7 +188,9 @@ export function createChromeExtensionAdapter(
         await api.scripting
           ?.unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
           .catch(() => undefined);
-        await api.permissions?.remove?.({ origins: [...AUTOFILL_ORIGINS] }).catch(() => undefined);
+        await api.permissions
+          ?.remove?.({ origins: [...REQUESTED_HOST_ORIGINS] })
+          .catch(() => undefined);
         await api.storage.local.clear();
       },
     },
@@ -405,7 +413,7 @@ export function createChromeExtensionAdapter(
         // the user-gesture token. Resolves immediately with no prompt if already granted.
         if (api.permissions?.request) {
           const granted = await api.permissions
-            .request({ origins: [...AUTOFILL_ORIGINS] })
+            .request({ origins: [...REQUESTED_HOST_ORIGINS] })
             .catch(() => false);
           if (!granted) {
             throw new ActiveTabPermissionError();
@@ -456,7 +464,7 @@ export function createChromeExtensionAdapter(
           return false;
         }
         try {
-          const hasPermission = await api.permissions.contains({ origins: [...AUTOFILL_ORIGINS] });
+          const hasPermission = await api.permissions.contains({ origins: [...WEB_HOST_ORIGINS] });
           if (!hasPermission) {
             return false;
           }
@@ -473,7 +481,7 @@ export function createChromeExtensionAdapter(
           if (!api.permissions?.request || !api.scripting?.registerContentScripts) {
             return false;
           }
-          const granted = await api.permissions.request({ origins: [...AUTOFILL_ORIGINS] });
+          const granted = await api.permissions.request({ origins: [...REQUESTED_HOST_ORIGINS] });
           if (!granted) {
             return false;
           }
@@ -484,19 +492,38 @@ export function createChromeExtensionAdapter(
             {
               id: AUTOFILL_OVERLAY_SCRIPT_ID,
               js: ['autofill-overlay.js'],
-              matches: [...AUTOFILL_ORIGINS],
+              matches: [...WEB_HOST_ORIGINS],
               runAt: 'document_idle',
               allFrames: false,
             },
           ]);
           await api.storage.local.set({ [AUTOFILL_OVERLAY_ENABLED_KEY]: '1' });
+          // Best-effort inject into the active web tab immediately so already-open 2FA pages work without reload
+          try {
+            const tabs = await api.tabs.query({ active: true, currentWindow: true });
+            const activeTab = tabs[0];
+            if (
+              typeof activeTab?.id === 'number' &&
+              typeof activeTab.url === 'string' &&
+              (activeTab.url.startsWith('https://') || activeTab.url.startsWith('http://'))
+            ) {
+              await api.scripting.executeScript?.({
+                target: { tabId: activeTab.id },
+                files: ['autofill-overlay.js'],
+              });
+            }
+          } catch {
+            // Ignore restricted tabs
+          }
           return true;
         }
 
         await api.scripting
           ?.unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
           .catch(() => undefined);
-        await api.permissions?.remove?.({ origins: [...AUTOFILL_ORIGINS] }).catch(() => undefined);
+        await api.permissions
+          ?.remove?.({ origins: [...REQUESTED_HOST_ORIGINS] })
+          .catch(() => undefined);
         await api.storage.local.remove(AUTOFILL_OVERLAY_ENABLED_KEY);
         return false;
       },

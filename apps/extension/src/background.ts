@@ -19,7 +19,7 @@ export const RAW_VEK_STORAGE_KEY = 'ewa_vek_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
 export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
 export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
-export const AUTOFILL_ORIGINS = ['<all_urls>'] as const;
+export const WEB_HOST_ORIGINS = ['https://*/*', 'http://*/*'] as const;
 
 const VALID_AUTOLOCK_MINUTES = new Set([1, 2, 5, 15]);
 const MAX_HINTS = 20;
@@ -294,7 +294,7 @@ export async function reconcileAutofillOverlayScript(): Promise<void> {
     if (local[AUTOFILL_OVERLAY_ENABLED_KEY] !== '1') {
       return;
     }
-    const hasPerm = await chrome.permissions?.contains?.({ origins: [...AUTOFILL_ORIGINS] });
+    const hasPerm = await chrome.permissions?.contains?.({ origins: [...WEB_HOST_ORIGINS] });
     if (!hasPerm) {
       return;
     }
@@ -308,7 +308,7 @@ export async function reconcileAutofillOverlayScript(): Promise<void> {
       {
         id: AUTOFILL_OVERLAY_SCRIPT_ID,
         js: ['autofill-overlay.js'],
-        matches: [...AUTOFILL_ORIGINS],
+        matches: [...WEB_HOST_ORIGINS],
         runAt: 'document_idle',
         allFrames: false,
       },
@@ -352,6 +352,24 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onInstalled) {
   chrome.runtime.onStartup?.addListener(() => {
     configureSidePanel();
     void reconcileAutofillOverlayScript();
+  });
+
+  chrome.permissions?.onAdded?.addListener(() => {
+    void reconcileAutofillOverlayScript();
+  });
+
+  chrome.permissions?.onRemoved?.addListener(() => {
+    void chrome.permissions
+      ?.contains?.({ origins: [...WEB_HOST_ORIGINS] })
+      .then((hasPerm) => {
+        if (!hasPerm) {
+          return chrome.scripting
+            ?.unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
+            .catch(() => undefined);
+        }
+        return undefined;
+      })
+      .catch(() => undefined);
   });
 
   configureSidePanel();
