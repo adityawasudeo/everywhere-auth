@@ -284,7 +284,7 @@ describe('Sync UI & Pairing UX (M6.2)', () => {
     h.renderApp();
 
     await screen.findByTestId('empty-state');
-    expect(screen.queryByTestId('sync-status-pill')).not.toBeInTheDocument();
+    expect(screen.getByTestId('sync-status-pill')).toHaveAttribute('data-sync-status', 'disabled');
 
     await enableSyncFlow(user);
 
@@ -602,7 +602,10 @@ describe('Sync UI & Pairing UX (M6.2)', () => {
     await user.click(screen.getByTestId('disable-sync-button'));
     await user.click(screen.getByTestId('confirm-disable-delete-remote'));
     await waitFor(() => {
-      expect(screen.queryByTestId('sync-status-pill')).not.toBeInTheDocument();
+      expect(screen.getByTestId('sync-status-pill')).toHaveAttribute(
+        'data-sync-status',
+        'disabled'
+      );
     });
     expect(h.getDeleteVaultCalls()).toBe(1);
   });

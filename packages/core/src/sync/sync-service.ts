@@ -275,11 +275,11 @@ export class SyncService {
         masterKey: bytesToBase64Url(masterKey),
         enabledAt: nowIso,
       };
-      const allIds = this.vaultService.getAllRecordsIncludingTombstones().map((r) => r.id);
+      const liveIds = await this.pruneStandaloneTombstones();
       const state: SyncLocalState = {
         lastKnownSeq: 0,
         recordServerSeqs: {},
-        dirtyRecordIds: allIds,
+        dirtyRecordIds: liveIds,
         lastSyncedAt: null,
       };
 
@@ -318,11 +318,11 @@ export class SyncService {
         masterKey: bytesToBase64Url(decoded.masterKey),
         enabledAt: nowIso,
       };
-      const allLocalIds = this.vaultService.getAllRecordsIncludingTombstones().map((r) => r.id);
+      const liveLocalIds = await this.pruneStandaloneTombstones();
       const state: SyncLocalState = {
         lastKnownSeq: 0,
         recordServerSeqs: {},
-        dirtyRecordIds: allLocalIds,
+        dirtyRecordIds: liveLocalIds,
         lastSyncedAt: null,
       };
       await this.runStateSerialized(async () => {
@@ -742,6 +742,20 @@ export class SyncService {
     await this.platform.secureStorage.deleteSecret(SYNC_PENDING_ROTATION_STORAGE_KEY);
   }
 
+  /**
+   * Drop pre-sync standalone tombstones before enabling, pairing, or restoring sync
+   * so deletions made while standalone never destructively wipe live accounts on
+   * already-synced devices (initial pairing/restore always merges the live superset).
+   */
+  private async pruneStandaloneTombstones(): Promise<string[]> {
+    const allRecords = this.vaultService.getAllRecordsIncludingTombstones();
+    const liveRecords = allRecords.filter((r) => r.deletedAt === null);
+    if (liveRecords.length !== allRecords.length) {
+      await this.vaultService.applySyncedRecords(liveRecords);
+    }
+    return liveRecords.map((r) => r.id);
+  }
+
   async clearLocalSyncState(): Promise<void> {
     await this.runStateSerialized(() => this.clearLocalSyncStateUnlocked());
   }
@@ -923,7 +937,7 @@ export class SyncService {
         throw new VaultLockedError('Vault must be unlocked to complete device pairing');
       }
       const nowIso = new Date(this.platform.clock.now()).toISOString();
-      const allLocalIds = this.vaultService.getAllRecordsIncludingTombstones().map((r) => r.id);
+      const liveLocalIds = await this.pruneStandaloneTombstones();
       await this.runStateSerialized(async () => {
         if (!this.vaultService.isUnlocked()) {
           throw new VaultLockedError('Vault must be unlocked to complete device pairing');
@@ -937,7 +951,7 @@ export class SyncService {
         await this.saveStateRaw({
           lastKnownSeq: 0,
           recordServerSeqs: {},
-          dirtyRecordIds: allLocalIds,
+          dirtyRecordIds: liveLocalIds,
           lastSyncedAt: null,
         });
         savedConfig = true;

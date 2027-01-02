@@ -26,11 +26,18 @@ import {
   isTrustedSenderUrl,
   SecretKeySchema,
   SecretSetSchema,
+  SyncHttpRequestSchema,
+  SyncOriginUrlSchema,
   VaultWriteSchema,
 } from './ipc-schema.js';
 import { hardenWebContents, installNetworkGuard } from './network-guard.js';
 import { installAppProtocolHandler, registerAppScheme } from './protocol.js';
 import { createElectronSecureStorage } from './secure-storage.js';
+import {
+  executeDesktopSyncRequest,
+  extractPinnedOriginFromConfigJson,
+  normalizeSyncOrigin,
+} from './sync-http.js';
 import { createVaultFileStore } from './vault-fs.js';
 
 app.setName('Everywhere Auth');
@@ -94,7 +101,11 @@ function toSafeIpcError(err: unknown): Error {
       msg.includes('exceeds maximum') ||
       msg.includes('Invalid secret key') ||
       msg.includes('Corrupted') ||
-      msg.includes('Target path is not a regular file')
+      msg.includes('Target path is not a regular file') ||
+      msg.startsWith('Sync request ') ||
+      msg.startsWith('Sync server must use HTTPS') ||
+      msg.startsWith('Sync response exceeds') ||
+      msg.startsWith('Disallowed sync request header:')
     ) {
       return new Error(msg);
     }
@@ -267,6 +278,8 @@ if (gotSingleInstanceLock) {
       });
       const clipboardManager = createSensitiveClipboardManager(createElectronClipboardBackend());
 
+      let authorizedSyncOrigin: string | null = null;
+
       registerValidatedHandler(IPC_CHANNELS.SECURE_GET, SecretKeySchema, (key) =>
         secureStorage.getSecret(key)
       );
@@ -276,7 +289,10 @@ if (gotSingleInstanceLock) {
       registerValidatedHandler(IPC_CHANNELS.SECURE_DELETE, SecretKeySchema, (key) =>
         secureStorage.deleteSecret(key)
       );
-      registerValidatedHandler(IPC_CHANNELS.SECURE_CLEAR_ALL, null, () => secureStorage.clearAll());
+      registerValidatedHandler(IPC_CHANNELS.SECURE_CLEAR_ALL, null, async () => {
+        authorizedSyncOrigin = null;
+        await secureStorage.clearAll();
+      });
 
       registerValidatedHandler(IPC_CHANNELS.VAULT_READ, null, () => vaultFs.readEncryptedVault());
       registerValidatedHandler(IPC_CHANNELS.VAULT_WRITE, VaultWriteSchema, (data) =>
@@ -321,6 +337,28 @@ if (gotSingleInstanceLock) {
       );
       registerValidatedHandler(IPC_CHANNELS.BIOMETRICS_AUTH, BiometricsAuthSchema, (reason) =>
         authenticateWithBiometrics(reason)
+      );
+
+      registerValidatedHandler(IPC_CHANNELS.SYNC_AUTHORIZE_ORIGIN, SyncOriginUrlSchema, (url) => {
+        try {
+          authorizedSyncOrigin = normalizeSyncOrigin(url);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+
+      registerValidatedHandler(IPC_CHANNELS.SYNC_REVOKE_ORIGIN, null, () => {
+        authorizedSyncOrigin = null;
+      });
+
+      registerValidatedHandler(IPC_CHANNELS.SYNC_REQUEST, SyncHttpRequestSchema, (req) =>
+        executeDesktopSyncRequest(req, {
+          getPinnedOrigin: async () =>
+            extractPinnedOriginFromConfigJson(
+              await secureStorage.getSecret('ewa_sync_config_v1')
+            ) ?? authorizedSyncOrigin,
+        })
       );
 
       Menu.setApplicationMenu(buildApplicationMenu());

@@ -1,0 +1,6 @@
+# Drop-in Caddy config for Everywhere Auth Sync Server.
+# Place in /etc/caddy/conf.d/ewa-sync.caddy (with `import /etc/caddy/conf.d/*.caddy` in /etc/caddy/Caddyfile).
+sync.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8787
+}

@@ -17,4 +17,5 @@ services/sync-server/data
 *.db-wal
 *.db-shm
 *.md
+deploy/private
 

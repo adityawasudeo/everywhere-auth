@@ -57,9 +57,11 @@ test('double-confirm delete via menu, PIN App Lock + backoff, and Light/Dark the
   await page.getByTestId('delete-confirm-final').click();
   await expect(page.getByTestId('account-tile')).toHaveCount(1);
 
-  // Theme toggle Light -> Dark
+  // Theme toggle Light -> Dark via menu
   const lightBg = await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor);
-  await page.getByTestId('theme-toggle').click();
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('theme-option-dark').click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const darkBg = await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(darkBg).not.toBe(lightBg);

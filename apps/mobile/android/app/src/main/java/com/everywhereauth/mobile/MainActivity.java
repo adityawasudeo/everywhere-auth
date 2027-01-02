@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         WebView.setWebContentsDebuggingEnabled(false);
         registerPlugin(SensitiveClipboardPlugin.class);
+        registerPlugin(SyncHttpPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

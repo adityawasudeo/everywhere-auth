@@ -17,7 +17,10 @@ test.describe('Zero-Knowledge Sync & Ephemeral Pairing (M6.2)', () => {
 
     await page.goto('/?mode=desktop&clock=1700000000000');
     await expect(page.getByTestId('empty-state')).toBeVisible();
-    await expect(page.getByTestId('sync-status-pill')).toHaveCount(0);
+    await expect(page.getByTestId('sync-status-pill')).toHaveAttribute(
+      'data-sync-status',
+      'disabled'
+    );
 
     const syncReqCount = await page.evaluate(() => window.__EWA_TEST__?.sync.getSyncRequestCount());
     expect(syncReqCount).toBe(0);
@@ -163,7 +166,10 @@ test.describe('Zero-Knowledge Sync & Ephemeral Pairing (M6.2)', () => {
     // Disconnect locally without deleting remote vault
     await page.getByTestId('disable-sync-button').click();
     await page.getByTestId('confirm-disable-local').click();
-    await expect(page.getByTestId('sync-status-pill')).toHaveCount(0);
+    await expect(page.getByTestId('sync-status-pill')).toHaveAttribute(
+      'data-sync-status',
+      'disabled'
+    );
 
     // Restore via Pair -> Recovery Key tab
     await page.getByTestId('open-pair-join-button').click();

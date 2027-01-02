@@ -49,9 +49,10 @@ describe('mobile-hardening', () => {
     }
   });
 
-  it('enforces Android NFR 1/2 manifest, backup, WebView, and SensitiveClipboard hardening', () => {
+  it('enforces Android NFR 1/2 manifest, backup, WebView, SensitiveClipboard, and SyncHttp hardening', () => {
     const manifest = readText('android/app/src/main/AndroidManifest.xml');
-    expect(manifest).toContain(
+    expect(manifest).toContain('<uses-permission android:name="android.permission.INTERNET" />');
+    expect(manifest).not.toContain(
       '<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />'
     );
     expect(manifest).toContain(
@@ -86,6 +87,7 @@ describe('mobile-hardening', () => {
       'android/app/src/main/java/com/everywhereauth/mobile/MainActivity.java'
     );
     expect(mainActivity).toContain('registerPlugin(SensitiveClipboardPlugin.class)');
+    expect(mainActivity).toContain('registerPlugin(SyncHttpPlugin.class)');
     expect(mainActivity).toContain('WindowManager.LayoutParams.FLAG_SECURE');
     expect(mainActivity).toContain('WebView.setWebContentsDebuggingEnabled(false)');
     expect(mainActivity.indexOf('FLAG_SECURE')).toBeLessThan(
@@ -115,6 +117,30 @@ describe('mobile-hardening', () => {
     expect(sensitiveClipboard).toContain('clearSensitiveIfMatching');
     expect(sensitiveClipboard).toContain('clearPrimaryClip()');
     expect(sensitiveClipboard).toContain('MessageDigest.isEqual');
+
+    const syncHttpJava = readText(
+      'android/app/src/main/java/com/everywhereauth/mobile/SyncHttpPlugin.java'
+    );
+    expect(syncHttpJava).toContain('@CapacitorPlugin(name = "SyncHttp")');
+    expect(syncHttpJava).toContain('authorizeOrigin');
+    expect(syncHttpJava).toContain('revokeOrigin');
+    expect(syncHttpJava).toContain('Sync request origin is not pinned.');
+    expect(syncHttpJava).toContain('setInstanceFollowRedirects(false)');
+    expect(syncHttpJava).toContain('setUseCaches(false)');
+    expect(syncHttpJava).not.toContain('setDefaultUseCaches');
+    expect(syncHttpJava).toContain('Executors.newFixedThreadPool(4)');
+    expect(syncHttpJava).toContain('deadlineNanos');
+    expect(syncHttpJava).toContain('BuildConfig.DEBUG');
+    expect(syncHttpJava).toContain('10.0.2.2');
+    expect(syncHttpJava).toContain('MAX_RESPONSE_BYTES = 4 * 1024 * 1024');
+    expect(syncHttpJava).toContain('MAX_REQUEST_BYTES = 2 * 1024 * 1024');
+
+    const debugManifest = readText('android/app/src/debug/AndroidManifest.xml');
+    expect(debugManifest).toContain('android:networkSecurityConfig="@xml/network_security_config"');
+    const debugNetSec = readText('android/app/src/debug/res/xml/network_security_config.xml');
+    expect(debugNetSec).toContain('cleartextTrafficPermitted="false"');
+    expect(debugNetSec).toContain('127.0.0.1');
+    expect(debugNetSec).toContain('10.0.2.2');
   });
 
   it('enforces iOS Info.plist, Keychain purge sentinel, backup exclusion, privacy blur, and plugin linking', () => {
@@ -146,6 +172,7 @@ describe('mobile-hardening', () => {
 
     const viewController = readText('ios/App/App/ViewController.swift');
     expect(viewController).toContain('SensitiveClipboardPlugin()');
+    expect(viewController).toContain('SyncHttpPlugin()');
     expect(viewController).toContain('allowsBackForwardNavigationGestures = false');
     expect(viewController).toContain('allowsLinkPreview = false');
     expect(viewController).toContain('isInspectable = false');
@@ -161,7 +188,21 @@ describe('mobile-hardening', () => {
 
     const pbxproj = readText('ios/App/App.xcodeproj/project.pbxproj');
     expect(pbxproj).toContain('SensitiveClipboardPlugin.swift');
+    expect(pbxproj).toContain('SyncHttpPlugin.swift');
     expect(pbxproj).toContain('ViewController.swift');
+
+    const syncHttpSwift = readText('ios/App/App/SyncHttpPlugin.swift');
+    expect(syncHttpSwift).toContain('public let jsName = "SyncHttp"');
+    expect(syncHttpSwift).toContain('authorizeOrigin');
+    expect(syncHttpSwift).toContain('revokeOrigin');
+    expect(syncHttpSwift).toContain('Sync request origin is not pinned.');
+    expect(syncHttpSwift).toContain('URLSessionConfiguration.ephemeral');
+    expect(syncHttpSwift).toContain('willPerformHTTPRedirection');
+    expect(syncHttpSwift).toContain('completionHandler(nil)');
+    expect(syncHttpSwift).toContain('httpCookieAcceptPolicy = .never');
+    expect(syncHttpSwift).toContain('urlCache = nil');
+    expect(syncHttpSwift).toContain('String(decoding: data, as: UTF8.self)');
+    expect(syncHttpSwift).toContain('session.finishTasksAndInvalidate()');
 
     const iconPath = resolve(
       mobileDir,

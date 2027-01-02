@@ -6,15 +6,22 @@ import {
   type PickedFile,
   type PlatformAdapter,
   type PlatformCapabilities,
+  type SyncHttpRequest,
+  type SyncHttpResponse,
+  type SyncPermissionStatus,
 } from '@everywhere-auth/platform';
 import {
   ActiveTabPermissionError,
   decodeQrFromBlob,
   decodeQrFromDataUrl,
 } from './tab-qr-scanner.js';
+import { extractPinnedOriginFromConfigJson, toSyncOriginPattern } from './sync-origin.js';
 
 export const VAULT_ENC_STORAGE_KEY = 'ewa_vault_enc_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
+export const SYNC_CONFIG_STORAGE_KEY = 'ewa_sync_config_v1';
+export const SYNC_STATE_STORAGE_KEY = 'ewa_sync_state_v1';
+export const SYNC_PENDING_ROTATION_STORAGE_KEY = 'ewa_sync_pending_rotation_v1';
 export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
 export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
 /** Requested/removed via optional_host_permissions (required by chrome.tabs.captureVisibleTab). */
@@ -89,6 +96,7 @@ export interface ChromeApiLike {
     contains(permissions: { origins: string[] }): Promise<boolean>;
     request(permissions: { origins: string[] }): Promise<boolean>;
     remove(permissions: { origins: string[] }): Promise<boolean>;
+    getAll?(): Promise<{ origins?: string[] }>;
   };
   scripting?: {
     getRegisteredContentScripts(filter?: { ids?: string[] }): Promise<Array<{ id: string }>>;
@@ -121,6 +129,7 @@ const CAPABILITIES: PlatformCapabilities = {
   supportsPassphraseVekWrap: true,
   hasTabQrScanner: true,
   hasAutofillOverlay: true,
+  supportsSync: true,
 };
 
 function openFileInput(accept: string): Promise<File | null> {
@@ -185,12 +194,28 @@ export function createChromeExtensionAdapter(
         await api.storage.local.remove(key);
       },
       async clearAll(): Promise<void> {
+        const localConfig = await api.storage.local
+          .get(SYNC_CONFIG_STORAGE_KEY)
+          .catch(() => ({}) as Record<string, unknown>);
+        const syncOrigin = extractPinnedOriginFromConfigJson(localConfig[SYNC_CONFIG_STORAGE_KEY]);
+        await api.runtime.sendMessage({ type: 'EWA_SYNC_REVOKE_ORIGIN' }).catch(() => undefined);
         await api.scripting
           ?.unregisterContentScripts?.({ ids: [AUTOFILL_OVERLAY_SCRIPT_ID] })
           .catch(() => undefined);
         await api.permissions
           ?.remove?.({ origins: [...REQUESTED_HOST_ORIGINS] })
           .catch(() => undefined);
+        if (api.permissions?.getAll) {
+          const allPerms = await api.permissions.getAll().catch(() => ({ origins: [] }));
+          const origins = Array.isArray(allPerms?.origins) ? allPerms.origins : [];
+          for (const origin of origins) {
+            if (typeof origin === 'string' && origin.length > 0) {
+              await api.permissions?.remove?.({ origins: [origin] }).catch(() => undefined);
+            }
+          }
+        } else if (syncOrigin) {
+          await api.permissions?.remove?.({ origins: [`${syncOrigin}/*`] }).catch(() => undefined);
+        }
         await api.storage.local.clear();
       },
     },
@@ -526,6 +551,60 @@ export function createChromeExtensionAdapter(
           .catch(() => undefined);
         await api.storage.local.remove(AUTOFILL_OVERLAY_ENABLED_KEY);
         return false;
+      },
+    },
+    syncTransport: {
+      async checkPermission(serverUrl: string): Promise<SyncPermissionStatus> {
+        let pattern: string;
+        try {
+          pattern = toSyncOriginPattern(serverUrl);
+        } catch {
+          return 'denied';
+        }
+        if (!api.permissions?.contains) {
+          return 'denied';
+        }
+        const granted = await api.permissions.contains({ origins: [pattern] }).catch(() => false);
+        return granted ? 'granted' : 'prompt';
+      },
+      async requestPermission(serverUrl: string): Promise<boolean> {
+        let pattern: string;
+        try {
+          pattern = toSyncOriginPattern(serverUrl);
+        } catch {
+          return false;
+        }
+        if (!api.permissions?.request) {
+          return false;
+        }
+        const granted = await api.permissions.request({ origins: [pattern] }).catch(() => false);
+        if (!granted) {
+          return false;
+        }
+        await api.runtime
+          .sendMessage({ type: 'EWA_SYNC_AUTHORIZE_ORIGIN', serverUrl })
+          .catch(() => undefined);
+        return true;
+      },
+      async revokePermission(serverUrl: string): Promise<void> {
+        await api.runtime.sendMessage({ type: 'EWA_SYNC_REVOKE_ORIGIN' }).catch(() => undefined);
+        let pattern: string;
+        try {
+          pattern = toSyncOriginPattern(serverUrl);
+        } catch {
+          return;
+        }
+        await api.permissions?.remove?.({ origins: [pattern] }).catch(() => undefined);
+      },
+      async request(req: SyncHttpRequest): Promise<SyncHttpResponse> {
+        const result = (await api.runtime.sendMessage({
+          type: 'EWA_SYNC_REQUEST',
+          request: req,
+        })) as { ok: true; response: SyncHttpResponse } | { ok: false; error?: string } | undefined;
+        if (!result || result.ok !== true) {
+          throw new Error(result?.error ?? 'Sync request failed.');
+        }
+        return result.response;
       },
     },
   };

@@ -54,8 +54,10 @@ describe('Theme & Accessibility', () => {
       expect(screen.queryByTestId('hamburger-menu')).not.toBeInTheDocument();
       expect(menuBtn).toHaveFocus();
 
-      // Header toggle switches to dark
-      await user.click(screen.getByTestId('theme-toggle'));
+      // Re-open menu and switch to dark
+      await user.click(menuBtn);
+      await user.click(screen.getByTestId('theme-option-dark'));
+      await user.keyboard('{Escape}');
       expect(document.documentElement.dataset.theme).toBe('dark');
       expect(await adapter.secureStorage.getSecret(THEME_STORAGE_KEY)).toBe('dark');
 

@@ -3,6 +3,8 @@ import {
   type CameraPermissionStatus,
   type PickedFile,
   type PlatformAdapter,
+  type SyncHttpRequest,
+  type SyncHttpResponse,
 } from '@everywhere-auth/platform';
 
 export interface ElectronBridgeApi {
@@ -11,6 +13,7 @@ export interface ElectronBridgeApi {
     hasLiveQrScanner: false;
     hasBiometrics: boolean;
     supportsClipboardAutoClear: true;
+    supportsSync?: boolean;
   };
   secureStorage: {
     getSecret(key: string): Promise<string | null>;
@@ -34,6 +37,29 @@ export interface ElectronBridgeApi {
     isAvailable(): Promise<boolean>;
     authenticate(reason: string): Promise<boolean>;
   };
+  syncRequest?(req: SyncHttpRequest): Promise<SyncHttpResponse>;
+  syncAuthorizeOrigin?(serverUrl: string): Promise<boolean>;
+  syncRevokeOrigin?(): Promise<void>;
+}
+
+const LOOPBACK_HOSTNAMES = new Set<string>(['127.0.0.1', 'localhost', '[::1]']);
+
+function isValidSyncServerUrl(serverUrl: string): boolean {
+  if (typeof serverUrl !== 'string' || serverUrl.length === 0 || serverUrl.length > 2048) {
+    return false;
+  }
+  try {
+    const parsed = new URL(serverUrl);
+    if (parsed.username !== '' || parsed.password !== '') {
+      return false;
+    }
+    return (
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' && LOOPBACK_HOSTNAMES.has(parsed.hostname.toLowerCase()))
+    );
+  } catch {
+    return false;
+  }
 }
 
 declare global {
@@ -64,6 +90,7 @@ export function createElectronAdapter(): PlatformAdapter {
       hasLiveQrScanner: false,
       hasBiometrics: bridge.capabilities.hasBiometrics,
       supportsClipboardAutoClear: true,
+      supportsSync: typeof bridge.syncRequest === 'function',
     },
     clock,
     secureStorage: {
@@ -111,5 +138,27 @@ export function createElectronAdapter(): PlatformAdapter {
       isAvailable: () => bridge.biometrics.isAvailable(),
       authenticate: (reason: string) => bridge.biometrics.authenticate(reason),
     },
+    ...(typeof bridge.syncRequest === 'function'
+      ? {
+          syncTransport: {
+            checkPermission: async (serverUrl: string) =>
+              isValidSyncServerUrl(serverUrl) ? ('granted' as const) : ('denied' as const),
+            requestPermission: async (serverUrl: string) => {
+              if (!isValidSyncServerUrl(serverUrl)) {
+                return false;
+              }
+              return typeof bridge.syncAuthorizeOrigin === 'function'
+                ? bridge.syncAuthorizeOrigin(serverUrl)
+                : true;
+            },
+            revokePermission: async () => {
+              if (typeof bridge.syncRevokeOrigin === 'function') {
+                await bridge.syncRevokeOrigin();
+              }
+            },
+            request: (req: SyncHttpRequest) => bridge.syncRequest!(req),
+          },
+        }
+      : {}),
   };
 }

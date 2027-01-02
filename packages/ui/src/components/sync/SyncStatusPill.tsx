@@ -4,10 +4,13 @@ export interface SyncStatusPillProps {
   onClick: () => void;
 }
 
-const STATUS_META: Record<
-  Exclude<SyncStatus, 'disabled'>,
-  { label: string; dotClass: string; pillClass: string }
-> = {
+const STATUS_META: Record<SyncStatus, { label: string; dotClass: string; pillClass: string }> = {
+  disabled: {
+    label: 'Sync Off',
+    dotClass: 'bg-muted',
+    pillClass:
+      'border-border-subtle bg-subtle text-secondary hover:bg-subtle-hover hover:text-primary',
+  },
   idle: {
     label: 'Synced',
     dotClass: 'bg-success',
@@ -41,20 +44,21 @@ const STATUS_META: Record<
 };
 
 export function SyncStatusPill({ onClick }: SyncStatusPillProps) {
-  const { isEnabled, status } = useSync();
+  const { isSupported, isEnabled, status } = useSync();
 
-  if (!isEnabled || status === 'disabled') {
+  if (!isSupported) {
     return null;
   }
 
-  const meta = STATUS_META[status];
+  const effectiveStatus: SyncStatus = isEnabled ? status : 'disabled';
+  const meta = STATUS_META[effectiveStatus];
 
   return (
     <button
       type="button"
       onClick={onClick}
       data-testid="sync-status-pill"
-      data-sync-status={status}
+      data-sync-status={effectiveStatus}
       aria-label={`Sync status: ${meta.label}. Open sync settings`}
       className={`inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:px-3 ${meta.pillClass}`}
     >

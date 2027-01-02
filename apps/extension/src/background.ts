@@ -11,15 +11,21 @@ import {
   zeroize,
   type VaultPayloadV1,
 } from '@everywhere-auth/core';
+import type { SyncHttpRequest } from '@everywhere-auth/platform';
+import { executeExtensionSyncRequest } from './sync-http.js';
+import { extractPinnedOriginFromConfigJson, validateSyncOrigin } from './sync-origin.js';
 
 export const AUTOLOCK_ALARM_NAME = 'ewa-autolock';
 export const VAULT_ENC_STORAGE_KEY = 'ewa_vault_enc_v1';
 export const WRAPPED_VEK_STORAGE_KEY = 'ewa_wrapped_vek_v1';
 export const RAW_VEK_STORAGE_KEY = 'ewa_vek_v1';
 export const SESSION_VEK_STORAGE_KEY = 'ewa_session_vek_v1';
+export const SYNC_CONFIG_STORAGE_KEY = 'ewa_sync_config_v1';
 export const AUTOFILL_OVERLAY_SCRIPT_ID = 'ewa-2fa-overlay';
 export const AUTOFILL_OVERLAY_ENABLED_KEY = 'ewa_autofill_overlay_enabled_v1';
 export const WEB_HOST_ORIGINS = ['https://*/*', 'http://*/*'] as const;
+
+let authorizedSyncOrigin: string | null = null;
 
 const VALID_AUTOLOCK_MINUTES = new Set([1, 2, 5, 15]);
 const MAX_HINTS = 20;
@@ -450,6 +456,51 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onInstalled) {
       void handleClearSession()
         .catch(() => undefined)
         .finally(() => sendResponse({ ok: true }));
+      return true;
+    }
+
+    if (msg.type === 'EWA_SYNC_AUTHORIZE_ORIGIN') {
+      const serverUrl = (msg as { serverUrl?: unknown }).serverUrl;
+      if (typeof serverUrl !== 'string') {
+        sendResponse({ ok: false, error: 'Sync server URL is invalid.' });
+        return undefined;
+      }
+      try {
+        authorizedSyncOrigin = validateSyncOrigin(serverUrl).origin;
+        sendResponse({ ok: true });
+      } catch (err) {
+        sendResponse({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Sync server URL is invalid.',
+        });
+      }
+      return undefined;
+    }
+
+    if (msg.type === 'EWA_SYNC_REVOKE_ORIGIN') {
+      authorizedSyncOrigin = null;
+      sendResponse({ ok: true });
+      return undefined;
+    }
+
+    if (msg.type === 'EWA_SYNC_REQUEST') {
+      const request = (msg as { request?: unknown }).request as SyncHttpRequest;
+      void executeExtensionSyncRequest(request, {
+        getPinnedOrigin: async () => {
+          const local = await chrome.storage.local.get(SYNC_CONFIG_STORAGE_KEY);
+          return (
+            extractPinnedOriginFromConfigJson(local[SYNC_CONFIG_STORAGE_KEY]) ??
+            authorizedSyncOrigin
+          );
+        },
+      })
+        .then((response) => sendResponse({ ok: true, response }))
+        .catch((err) =>
+          sendResponse({
+            ok: false,
+            error: err instanceof Error ? err.message : 'Sync request failed.',
+          })
+        );
       return true;
     }
 

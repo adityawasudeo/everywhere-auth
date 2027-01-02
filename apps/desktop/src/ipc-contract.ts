@@ -15,7 +15,24 @@ export const IPC_CHANNELS = {
   CLIPBOARD_COPY: 'ewa:clipboard:copy',
   BIOMETRICS_AVAILABLE: 'ewa:biometrics:available',
   BIOMETRICS_AUTH: 'ewa:biometrics:auth',
+  SYNC_REQUEST: 'ewa:sync:request',
+  SYNC_AUTHORIZE_ORIGIN: 'ewa:sync:authorizeOrigin',
+  SYNC_REVOKE_ORIGIN: 'ewa:sync:revokeOrigin',
 } as const;
+
+export interface SyncHttpRequest {
+  method: 'GET' | 'POST' | 'DELETE';
+  url: string;
+  headers: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+}
+
+export interface SyncHttpResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
 
 export interface ElectronBridgeApi {
   capabilities: {
@@ -23,6 +40,7 @@ export interface ElectronBridgeApi {
     hasLiveQrScanner: false;
     hasBiometrics: boolean;
     supportsClipboardAutoClear: true;
+    supportsSync: true;
   };
   secureStorage: {
     getSecret(key: string): Promise<string | null>;
@@ -46,4 +64,7 @@ export interface ElectronBridgeApi {
     isAvailable(): Promise<boolean>;
     authenticate(reason: string): Promise<boolean>;
   };
+  syncRequest(req: SyncHttpRequest): Promise<SyncHttpResponse>;
+  syncAuthorizeOrigin(serverUrl: string): Promise<boolean>;
+  syncRevokeOrigin(): Promise<void>;
 }

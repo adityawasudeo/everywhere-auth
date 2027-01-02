@@ -1,0 +1,42 @@
+[Unit]
+Description=Everywhere Auth Zero-Knowledge Sync Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ewa-sync
+Group=ewa-sync
+WorkingDirectory=/opt/ewa-sync
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8787
+Environment=DB_PATH=/var/lib/ewa-sync/sync.db
+Environment=TRUST_PROXY=true
+EnvironmentFile=-/etc/ewa-sync/env
+ExecStart=/usr/bin/node /opt/ewa-sync/server.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ewa-sync
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

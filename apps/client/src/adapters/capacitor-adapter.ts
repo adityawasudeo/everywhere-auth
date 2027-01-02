@@ -12,6 +12,8 @@ import {
   type ClockProvider,
   type PickedFile,
   type PlatformAdapter,
+  type SyncHttpRequest,
+  type SyncHttpResponse,
 } from '@everywhere-auth/platform';
 
 export const MAX_VAULT_BYTES = 32 * 1024 * 1024; // 32 MiB
@@ -37,6 +39,32 @@ export interface SensitiveClipboardPluginApi {
   clearSensitiveIfMatching?(options: {
     expectedSha256: string;
   }): Promise<{ cleared: boolean; deferred?: boolean }>;
+}
+
+export interface SyncHttpPluginApi {
+  authorizeOrigin?(options: { url: string }): Promise<void>;
+  revokeOrigin?(): Promise<void>;
+  request(options: SyncHttpRequest): Promise<SyncHttpResponse>;
+}
+
+const MOBILE_LOOPBACK_HOSTS = new Set<string>(['127.0.0.1', 'localhost', '[::1]', '10.0.2.2']);
+
+function isValidMobileSyncServerUrl(serverUrl: string): boolean {
+  if (typeof serverUrl !== 'string' || serverUrl.length === 0 || serverUrl.length > 2048) {
+    return false;
+  }
+  try {
+    const parsed = new URL(serverUrl);
+    if (parsed.username !== '' || parsed.password !== '') {
+      return false;
+    }
+    return (
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' && MOBILE_LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase()))
+    );
+  } catch {
+    return false;
+  }
 }
 
 export interface CapacitorPluginDeps {
@@ -88,6 +116,7 @@ export interface CapacitorPluginDeps {
     read(): Promise<{ value?: string }>;
   };
   sensitiveClipboard?: SensitiveClipboardPluginApi;
+  syncHttp?: SyncHttpPluginApi;
   biometricAuth: {
     checkBiometry(): Promise<Pick<CheckBiometryResult, 'isAvailable'>>;
     authenticate(options: {
@@ -235,6 +264,7 @@ export function createCapacitorAdapterWithPlugins(deps: CapacitorPluginDeps): Pl
   let clipboardClearAtMs = 0;
   let copyGeneration = 0;
   let visibilityHandler: (() => void) | null = null;
+  let authorizedSyncOrigin = false;
 
   const cancelClipboardTimer = (): void => {
     if (clipboardClearTimer !== null) {
@@ -336,6 +366,7 @@ export function createCapacitorAdapterWithPlugins(deps: CapacitorPluginDeps): Pl
       hasLiveQrScanner: true,
       hasBiometrics: true,
       supportsClipboardAutoClear: true,
+      supportsSync: Boolean(deps.syncHttp),
     },
     clock: deps.clock,
 
@@ -377,6 +408,8 @@ export function createCapacitorAdapterWithPlugins(deps: CapacitorPluginDeps): Pl
       },
 
       async clearAll(): Promise<void> {
+        authorizedSyncOrigin = false;
+        await deps.syncHttp?.revokeOrigin?.().catch(() => undefined);
         await ensureSecureStorageConfigured();
         await deps.secureStorage.clear();
       },
@@ -668,11 +701,57 @@ export function createCapacitorAdapterWithPlugins(deps: CapacitorPluginDeps): Pl
         }
       },
     },
+    ...(deps.syncHttp
+      ? {
+          syncTransport: {
+            checkPermission: async (serverUrl: string) =>
+              isValidMobileSyncServerUrl(serverUrl) ? ('granted' as const) : ('denied' as const),
+            requestPermission: async (serverUrl: string) => {
+              if (!isValidMobileSyncServerUrl(serverUrl)) {
+                return false;
+              }
+              try {
+                await deps.syncHttp!.authorizeOrigin?.({ url: serverUrl });
+                authorizedSyncOrigin = true;
+                return true;
+              } catch {
+                return false;
+              }
+            },
+            revokePermission: async () => {
+              authorizedSyncOrigin = false;
+              await deps.syncHttp!.revokeOrigin?.().catch(() => undefined);
+            },
+            request: async (req: SyncHttpRequest) => {
+              if (!authorizedSyncOrigin && deps.syncHttp!.authorizeOrigin) {
+                await ensureSecureStorageConfigured();
+                try {
+                  const rawConfig = await deps.secureStorage.get('ewa_sync_config_v1');
+                  if (typeof rawConfig === 'string' && rawConfig.length > 0) {
+                    const parsed = JSON.parse(rawConfig) as { serverUrl?: unknown };
+                    if (
+                      typeof parsed?.serverUrl === 'string' &&
+                      isValidMobileSyncServerUrl(parsed.serverUrl)
+                    ) {
+                      await deps.syncHttp!.authorizeOrigin({ url: parsed.serverUrl });
+                      authorizedSyncOrigin = true;
+                    }
+                  }
+                } catch {
+                  // Ignore missing/invalid config; native plugin will fail closed.
+                }
+              }
+              return deps.syncHttp!.request(req);
+            },
+          },
+        }
+      : {}),
   };
 }
 
 export function createCapacitorAdapter(): PlatformAdapter {
   const sensitiveClipboard = registerPlugin<SensitiveClipboardPluginApi>('SensitiveClipboard');
+  const syncHttp = registerPlugin<SyncHttpPluginApi>('SyncHttp');
 
   return createCapacitorAdapterWithPlugins({
     getPlatform: () => Capacitor.getPlatform(),
@@ -688,6 +767,7 @@ export function createCapacitorAdapter(): PlatformAdapter {
     barcodeScanner: BarcodeScanner,
     clipboard: Clipboard,
     sensitiveClipboard,
+    syncHttp,
     biometricAuth: BiometricAuth,
   });
 }

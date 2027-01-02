@@ -11,6 +11,7 @@ const bridge: ElectronBridgeApi = {
     // Indicates platform-level Touch ID API availability; callers gate UI on biometrics.isAvailable().
     hasBiometrics: process.platform === 'darwin',
     supportsClipboardAutoClear: true,
+    supportsSync: true,
   },
   secureStorage: {
     getSecret: (key: string) => ipcRenderer.invoke(IPC_CHANNELS.SECURE_GET, key),
@@ -37,6 +38,10 @@ const bridge: ElectronBridgeApi = {
     isAvailable: () => ipcRenderer.invoke(IPC_CHANNELS.BIOMETRICS_AVAILABLE),
     authenticate: (reason: string) => ipcRenderer.invoke(IPC_CHANNELS.BIOMETRICS_AUTH, reason),
   },
+  syncRequest: (req) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_REQUEST, req),
+  syncAuthorizeOrigin: (serverUrl: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SYNC_AUTHORIZE_ORIGIN, serverUrl),
+  syncRevokeOrigin: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_REVOKE_ORIGIN),
 };
 
 contextBridge.exposeInMainWorld('everywhereAuth', bridge);

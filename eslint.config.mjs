@@ -449,12 +449,26 @@ export default tseslint.config(
       'apps/client/src/**/*.{ts,tsx,mts,mjs,js}',
       'apps/extension/src/**/*.{ts,tsx,mts,mjs,js}',
     ],
+    ignores: ['apps/extension/src/sync-http.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
         'localStorage',
         'sessionStorage',
         'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
+        'EventSource',
+      ],
+    },
+  },
+  {
+    files: ['apps/extension/src/sync-http.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'localStorage',
+        'sessionStorage',
         'XMLHttpRequest',
         'WebSocket',
         'EventSource',

@@ -119,6 +119,17 @@ export function PairDeviceModal({ isOpen, initialMode, onClose, onPaired }: Pair
     };
   }, []);
 
+  // Keep latest callbacks in refs so parent re-renders (e.g. SyncContext state updates
+  // mid-pairing) never restart the Host/Joiner polling effects and double-consume a slot.
+  const pollPairingJoinRef = useRef(pollPairingJoin);
+  pollPairingJoinRef.current = pollPairingJoin;
+  const pollPairingBlobRef = useRef(pollPairingBlob);
+  pollPairingBlobRef.current = pollPairingBlob;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const onPairedRef = useRef(onPaired);
+  onPairedRef.current = onPaired;
+
   const clearSensitiveState = useCallback(() => {
     sessionEpochRef.current += 1;
     const prevHost = activeHostSessionRef.current;
@@ -145,6 +156,9 @@ export function PairDeviceModal({ isOpen, initialMode, onClose, onPaired }: Pair
     setRecoveryError(null);
     setJoinTab('pair');
   }, [cancelPairing]);
+
+  const clearSensitiveStateRef = useRef(clearSensitiveState);
+  clearSensitiveStateRef.current = clearSensitiveState;
 
   const handleClose = useCallback(() => {
     clearSensitiveState();
@@ -258,7 +272,7 @@ export function PairDeviceModal({ isOpen, initialMode, onClose, onPaired }: Pair
       if (!active || inFlight || !mountedRef.current || epoch !== sessionEpochRef.current) return;
       inFlight = true;
       try {
-        const info = await pollPairingJoin(hostSession);
+        const info = await pollPairingJoinRef.current(hostSession);
         if (!active || !mountedRef.current || epoch !== sessionEpochRef.current) return;
         if (info.status === 'joined' && info.sasCode && info.pk2Raw) {
           setPendingJoin({
@@ -288,7 +302,7 @@ export function PairDeviceModal({ isOpen, initialMode, onClose, onPaired }: Pair
       active = false;
       clearInterval(timer);
     };
-  }, [isOpen, initialMode, hostSession, pendingJoin, pollPairingJoin]);
+  }, [isOpen, initialMode, hostSession, pendingJoin]);
 
   // Joiner polling for Host approval blob
   useEffect(() => {
@@ -303,12 +317,14 @@ export function PairDeviceModal({ isOpen, initialMode, onClose, onPaired }: Pair
       if (!active || inFlight || !mountedRef.current || epoch !== sessionEpochRef.current) return;
       inFlight = true;
       try {
-        const res = await pollPairingBlob(joinSession);
-        if (!active || !mountedRef.current || epoch !== sessionEpochRef.current) return;
+        const res = await pollPairingBlobRef.current(joinSession);
+        if (!mountedRef.current || epoch !== sessionEpochRef.current) return;
         if (res.status === 'completed') {
-          clearSensitiveState();
-          onClose();
-          onPaired?.('Vault synced!');
+          active = false;
+          clearInterval(timer);
+          clearSensitiveStateRef.current();
+          onCloseRef.current();
+          onPairedRef.current?.('Vault synced!');
         }
       } catch (err) {
         if (!active || !mountedRef.current || epoch !== sessionEpochRef.current) return;
@@ -331,7 +347,7 @@ export function PairDeviceModal({ isOpen, initialMode, onClose, onPaired }: Pair
       active = false;
       clearInterval(timer);
     };
-  }, [isOpen, initialMode, joinSession, pollPairingBlob, clearSensitiveState, onClose, onPaired]);
+  }, [isOpen, initialMode, joinSession]);
 
   const handleCopyUri = async () => {
     if (!hostSession) return;

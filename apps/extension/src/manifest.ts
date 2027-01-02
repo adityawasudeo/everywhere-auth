@@ -36,8 +36,18 @@ export const ALLOWED_EXTENSION_PERMISSIONS = [
 
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
 
-export const EXTENSION_CSP =
+/** Side Panel HTML stays strictly zero-network via meta CSP tag (NFR 1). */
+export const SIDEPANEL_CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none';";
+
+/**
+ * MV3 extension_pages CSP governs the background service worker (which has no HTML meta tag).
+ * It permits connect-src only for HTTPS and loopback HTTP so the opt-in, permission-gated,
+ * origin-pinned SyncHttp transport can run in background.js while sidepanel.html stays
+ * strictly `connect-src 'none'`.
+ */
+export const EXTENSION_CSP =
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none';";
 
 const ICONS = {
   '16': 'icons/icon-16.png',

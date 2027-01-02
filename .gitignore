@@ -184,3 +184,6 @@ services/sync-server/data/
 *.db-wal
 *.db-shm
 
+# Private deployment config & scripts (never commit personal hosts/domains/secrets)
+deploy/private/
+

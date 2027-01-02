@@ -681,4 +681,95 @@ describe('SyncService', () => {
     expect(await s.getConfig()).toBeNull();
     expect((await s.getState()).lastKnownSeq).toBe(0);
   });
+
+  it('prunes pre-sync standalone tombstones on pairing so initial sync merges the live superset without deleting host accounts', async () => {
+    const clock = new ControllableTestClock(Date.parse('2026-01-01T00:00:00.000Z'));
+    const server = createFakeSyncServer();
+
+    // Device 1 (Host, e.g. Chrome) has 2 accounts and enables sync
+    const p1 = createMockPlatformAdapter({
+      clock,
+      syncTransport: createMockSyncTransport({ handler: server.handler }),
+    });
+    const v1 = new VaultService(p1);
+    await v1.initialize();
+    const acc1 = await v1.addAccount({
+      displayName: 'GitHub',
+      issuer: 'GitHub',
+      accountId: 'alice@example.com',
+      secret: 'JBSWY3DPEHPK3PXP',
+    });
+    const acc2 = await v1.addAccount({
+      displayName: 'AWS',
+      issuer: 'AWS',
+      accountId: 'root@example.com',
+      secret: 'GEZDGNBVGY3TQOJQ',
+    });
+    const s1 = new SyncService(p1, v1);
+    await s1.enableSync('https://sync.example.com');
+
+    // Device 2 (Standalone, e.g. Mobile) starts with the exact same 2 accounts (same IDs, e.g. from prior transfer)
+    const p2 = createMockPlatformAdapter({
+      clock,
+      syncTransport: createMockSyncTransport({ handler: server.handler }),
+    });
+    const v2 = new VaultService(p2);
+    await v2.initialize();
+    await v2.applySyncedRecords([acc1, acc2]);
+
+    // While still standalone (not paired yet), Device 2 deletes AWS at a newer timestamp and adds Stripe
+    clock.advanceBy(60_000);
+    await v2.deleteAccount(acc2.id);
+    const acc3 = await v2.addAccount({
+      displayName: 'Stripe',
+      issuer: 'Stripe',
+      accountId: 'billing@example.com',
+      secret: 'MFRGGZDFMZTWQ2LK',
+    });
+    expect(v2.listAccounts().map((a) => a.displayName)).toEqual(['GitHub', 'Stripe']);
+
+    // Now pair Device 2 with Device 1
+    const s2 = new SyncService(p2, v2);
+    const hostSession = await s1.startHostingPairing();
+    const joinSession = await s2.joinPairing(hostSession.pairingUri, 'Mobile');
+    const joined = await s1.pollPairingJoin(hostSession);
+    expect(joined.status).toBe('joined');
+    await s1.approvePairing(hostSession, joined.pk2Raw!);
+    const paired = await s2.pollPairingBlob(joinSession);
+    expect(paired.status).toBe('completed');
+
+    // Both devices must have the full live superset (GitHub, AWS, Stripe) — AWS was NOT deleted on Host!
+    await s1.syncNow();
+    expect(
+      v2
+        .listAccounts()
+        .map((a) => a.displayName)
+        .sort()
+    ).toEqual(['AWS', 'GitHub', 'Stripe']);
+    expect(
+      v1
+        .listAccounts()
+        .map((a) => a.displayName)
+        .sort()
+    ).toEqual(['AWS', 'GitHub', 'Stripe']);
+
+    // Post-pairing deletions MUST still propagate normally across synced devices
+    clock.advanceBy(5_000);
+    await v2.deleteAccount(acc3.id);
+    await s2.markRecordsDirty([acc3.id]);
+    await s2.syncNow();
+    await s1.syncNow();
+    expect(
+      v1
+        .listAccounts()
+        .map((a) => a.displayName)
+        .sort()
+    ).toEqual(['AWS', 'GitHub']);
+    expect(
+      v2
+        .listAccounts()
+        .map((a) => a.displayName)
+        .sort()
+    ).toEqual(['AWS', 'GitHub']);
+  });
 });

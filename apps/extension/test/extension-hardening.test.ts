@@ -6,6 +6,7 @@ import {
   ALLOWED_EXTENSION_PERMISSIONS,
   EXTENSION_CSP,
   OPTIONAL_HOST_PERMISSIONS,
+  SIDEPANEL_CSP,
   buildManifest,
 } from '../src/manifest.js';
 
@@ -47,9 +48,12 @@ describe('extension-hardening', () => {
     expect(debug.name).toBe('Everywhere Auth (Dev)');
   });
 
-  it('enforces exact CSP parity between manifest.ts and sidepanel.html', () => {
+  it('enforces strict connect-src none CSP on sidepanel.html and hardened service-worker CSP in manifest.ts', () => {
     const html = fs.readFileSync(path.join(extRoot, 'sidepanel.html'), 'utf8');
-    expect(html).toContain(`content="${EXTENSION_CSP}"`);
+    expect(html).toContain(`content="${SIDEPANEL_CSP}"`);
+    expect(SIDEPANEL_CSP).toContain("connect-src 'none'");
+    expect(EXTENSION_CSP).toContain('connect-src https: http://127.0.0.1:* http://localhost:*');
+    expect(EXTENSION_CSP).not.toContain('connect-src *');
   });
 
   it('has all 4 icon PNGs present and non-empty', () => {

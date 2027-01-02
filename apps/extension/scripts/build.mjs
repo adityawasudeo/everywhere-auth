@@ -75,7 +75,12 @@ function walkFiles(dir) {
   return results;
 }
 
-function verifyBuild({ ALLOWED_EXTENSION_PERMISSIONS, OPTIONAL_HOST_PERMISSIONS, EXTENSION_CSP }) {
+function verifyBuild({
+  ALLOWED_EXTENSION_PERMISSIONS,
+  OPTIONAL_HOST_PERMISSIONS,
+  EXTENSION_CSP,
+  SIDEPANEL_CSP,
+}) {
   const allowedPermissions = new Set(ALLOWED_EXTENSION_PERMISSIONS);
   const allowedOptionalHosts = [...OPTIONAL_HOST_PERMISSIONS];
   const manifestPath = path.join(outDir, 'manifest.json');
@@ -130,8 +135,8 @@ function verifyBuild({ ALLOWED_EXTENSION_PERMISSIONS, OPTIONAL_HOST_PERMISSIONS,
   }
 
   const sidepanelHtml = fs.readFileSync(path.join(outDir, 'sidepanel.html'), 'utf8');
-  if (!sidepanelHtml.includes(EXTENSION_CSP)) {
-    throw new Error('sidepanel.html CSP meta tag does not match EXTENSION_CSP');
+  if (!sidepanelHtml.includes(SIDEPANEL_CSP)) {
+    throw new Error('sidepanel.html CSP meta tag does not enforce strict SIDEPANEL_CSP');
   }
 
   const files = walkFiles(outDir);

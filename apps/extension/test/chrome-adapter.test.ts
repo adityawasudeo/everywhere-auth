@@ -385,4 +385,71 @@ describe('chrome-adapter', () => {
     expect(registeredScripts).toHaveLength(0);
     expect(mock.localStore.has('ewa_autofill_overlay_enabled_v1')).toBe(false);
   });
+
+  it('allows sync storage keys, pins sync permissions per-origin, and revokes on clearAll()', async () => {
+    const mock = createMockChromeApi();
+    const grantedOrigins = new Set<string>();
+    const removedBatches: string[][] = [];
+
+    mock.api.permissions = {
+      contains: vi.fn(async ({ origins }: { origins: string[] }) =>
+        origins.every((o) => grantedOrigins.has(o))
+      ),
+      request: vi.fn(async ({ origins }: { origins: string[] }) => {
+        for (const o of origins) grantedOrigins.add(o);
+        return true;
+      }),
+      remove: vi.fn(async ({ origins }: { origins: string[] }) => {
+        removedBatches.push(origins);
+        for (const o of origins) grantedOrigins.delete(o);
+        return true;
+      }),
+    };
+    mock.api.runtime.sendMessage = vi.fn(async (msg: unknown) => {
+      const payload = msg as { type?: string };
+      if (payload.type === 'EWA_SYNC_REQUEST') {
+        return {
+          ok: true,
+          response: { status: 200, headers: { 'content-type': 'application/json' }, body: '{}' },
+        };
+      }
+      return { ok: true };
+    });
+
+    const adapter = createChromeExtensionAdapter({ chromeApi: mock.api });
+    expect(adapter.capabilities.supportsSync).toBe(true);
+
+    // Storage keys allowlist check
+    await adapter.secureStorage.setSecret(
+      'ewa_sync_config_v1',
+      JSON.stringify({ serverUrl: 'https://sync.example.com' })
+    );
+    await adapter.secureStorage.setSecret('ewa_sync_state_v1', '{}');
+    await adapter.secureStorage.setSecret('ewa_sync_pending_rotation_v1', '{}');
+
+    // Per-origin permission lifecycle
+    expect(await adapter.syncTransport?.checkPermission('https://sync.example.com')).toBe('prompt');
+    expect(await adapter.syncTransport?.requestPermission('https://sync.example.com')).toBe(true);
+    expect(await adapter.syncTransport?.checkPermission('https://sync.example.com')).toBe(
+      'granted'
+    );
+    expect(await adapter.syncTransport?.checkPermission('http://evil.example.com')).toBe('denied');
+
+    const res = await adapter.syncTransport?.request({
+      method: 'GET',
+      url: 'https://sync.example.com/health',
+      headers: {},
+    });
+    expect(res?.status).toBe(200);
+
+    await adapter.syncTransport?.revokePermission?.('https://sync.example.com');
+    expect(await adapter.syncTransport?.checkPermission('https://sync.example.com')).toBe('prompt');
+
+    // Re-grant and verify clearAll() revokes saved sync origin in its own call (not only batched with <all_urls>)
+    removedBatches.length = 0;
+    await adapter.syncTransport?.requestPermission('https://sync.example.com');
+    await adapter.secureStorage.clearAll();
+    expect(removedBatches).toContainEqual(['https://sync.example.com/*']);
+    expect(mock.localStore.size).toBe(0);
+  });
 });

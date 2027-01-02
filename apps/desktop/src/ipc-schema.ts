@@ -14,6 +14,8 @@ export const MAX_EXPORT_FILE_BYTES = 16 * 1024 * 1024; // 16 MiB
 export const MAX_SECRET_VALUE_BYTES = 64 * 1024; // 64 KiB
 export const MAX_SECRET_KEYS = 64;
 export const MAX_SECRETS_FILE_BYTES = 1 * 1024 * 1024; // 1 MiB
+export const MAX_SYNC_REQUEST_BODY_BYTES = 2 * 1024 * 1024; // 2 MiB
+export const MAX_SYNC_TIMEOUT_MS = 15_000;
 export const SECRET_KEY_RE = /^[a-zA-Z0-9._-]{1,64}$/;
 
 export const FORBIDDEN_SECRET_KEYS = new Set<string>(['__proto__', 'constructor', 'prototype']);
@@ -68,6 +70,27 @@ export const ClipboardCopySchema = z
 export const BiometricsAuthSchema = z
   .string()
   .regex(BIOMETRICS_REASON_RE, 'Invalid biometric prompt reason');
+
+export const SyncOriginUrlSchema = z.string().min(1).max(2048);
+
+export const SyncHttpRequestSchema = z
+  .object({
+    method: z.enum(['GET', 'POST', 'DELETE']),
+    url: z.string().min(1).max(2048),
+    headers: z
+      .record(z.string().min(1).max(64), z.string().max(1024))
+      .refine((headers) => Object.keys(headers).length <= 16, 'Too many sync request headers'),
+    body: z
+      .string()
+      .max(MAX_SYNC_REQUEST_BODY_BYTES)
+      .refine(
+        (v) => Buffer.byteLength(v, 'utf8') <= MAX_SYNC_REQUEST_BODY_BYTES,
+        'Sync request body exceeds 2 MiB limit'
+      )
+      .optional(),
+    timeoutMs: z.number().int().min(1).max(MAX_SYNC_TIMEOUT_MS).optional(),
+  })
+  .strict();
 
 export function isStrictAppOriginUrl(url: string | undefined): boolean {
   if (!url) {

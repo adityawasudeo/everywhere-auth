@@ -164,6 +164,7 @@ describe('capacitor-adapter', () => {
         hasLiveQrScanner: true,
         hasBiometrics: true,
         supportsClipboardAutoClear: true,
+        supportsSync: false,
       });
 
       const android = createMocks('android');
@@ -172,6 +173,7 @@ describe('capacitor-adapter', () => {
         hasLiveQrScanner: true,
         hasBiometrics: true,
         supportsClipboardAutoClear: true,
+        supportsSync: false,
       });
     });
   });
@@ -647,6 +649,92 @@ describe('capacitor-adapter', () => {
 
       vi.mocked(deps.biometricAuth.authenticate).mockRejectedValueOnce(new Error('user cancelled'));
       expect(await adapter.biometrics.authenticate('Unlock vault')).toBe(false);
+    });
+  });
+
+  describe('syncTransport', () => {
+    it('sets supportsSync=true, validates URLs, pins/revokes origins, and forwards requests to SyncHttpPlugin', async () => {
+      const { deps } = createMocks('ios');
+      const authorizeOrigin = vi.fn().mockResolvedValue(undefined);
+      const revokeOrigin = vi.fn().mockResolvedValue(undefined);
+      const syncRequest = vi.fn().mockResolvedValue({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: '{"ok":true}',
+      });
+      const adapter = createCapacitorAdapterWithPlugins({
+        ...deps,
+        syncHttp: { authorizeOrigin, revokeOrigin, request: syncRequest },
+      });
+
+      expect(adapter.capabilities.supportsSync).toBe(true);
+      expect(await adapter.syncTransport?.checkPermission('https://sync.example.com')).toBe(
+        'granted'
+      );
+      expect(await adapter.syncTransport?.checkPermission('http://evil.example.com')).toBe(
+        'denied'
+      );
+      expect(await adapter.syncTransport?.requestPermission('http://evil.example.com')).toBe(false);
+      expect(authorizeOrigin).not.toHaveBeenCalled();
+
+      expect(await adapter.syncTransport?.requestPermission('https://sync.example.com')).toBe(true);
+      expect(authorizeOrigin).toHaveBeenCalledWith({ url: 'https://sync.example.com' });
+
+      const res = await adapter.syncTransport?.request({
+        method: 'GET',
+        url: 'https://sync.example.com/health',
+        headers: { Accept: 'application/json' },
+      });
+      expect(syncRequest).toHaveBeenCalledWith({
+        method: 'GET',
+        url: 'https://sync.example.com/health',
+        headers: { Accept: 'application/json' },
+      });
+      expect(res).toEqual({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: '{"ok":true}',
+      });
+
+      await adapter.syncTransport?.revokePermission?.('https://sync.example.com');
+      expect(revokeOrigin).toHaveBeenCalledTimes(1);
+
+      await adapter.secureStorage.clearAll();
+      expect(revokeOrigin).toHaveBeenCalledTimes(2);
+    });
+
+    it('auto-authorizes saved ewa_sync_config_v1 origin on first request after restart', async () => {
+      const { deps } = createMocks('android');
+      const authorizeOrigin = vi.fn().mockResolvedValue(undefined);
+      const syncRequest = vi.fn().mockResolvedValue({
+        status: 200,
+        headers: {},
+        body: '{}',
+      });
+      const adapter = createCapacitorAdapterWithPlugins({
+        ...deps,
+        syncHttp: { authorizeOrigin, request: syncRequest },
+      });
+
+      await adapter.secureStorage.setSecret(
+        'ewa_sync_config_v1',
+        JSON.stringify({ serverUrl: 'https://sync.example.com' })
+      );
+
+      await adapter.syncTransport?.request({
+        method: 'GET',
+        url: 'https://sync.example.com/health',
+        headers: {},
+      });
+
+      expect(authorizeOrigin).toHaveBeenCalledTimes(1);
+      expect(authorizeOrigin).toHaveBeenCalledWith({ url: 'https://sync.example.com' });
+    });
+
+    it('sets supportsSync=false and omits syncTransport when SyncHttpPlugin is absent', () => {
+      const { adapter } = createMocks('android');
+      expect(adapter.capabilities.supportsSync).toBe(false);
+      expect(adapter.syncTransport).toBeUndefined();
     });
   });
 });

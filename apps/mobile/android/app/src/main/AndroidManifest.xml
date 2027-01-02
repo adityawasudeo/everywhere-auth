@@ -54,9 +54,9 @@
             tools:node="remove" />
     </application>
 
-    <!-- Permissions (NFR 1: zero-network OS enforcement) -->
+    <!-- Permissions: INTERNET allowed only for opt-in native SyncHttpPlugin (WebView stays connect-src 'none', MLKit telemetry stripped) -->
 
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
