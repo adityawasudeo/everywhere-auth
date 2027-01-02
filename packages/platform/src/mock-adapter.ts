@@ -9,6 +9,7 @@ import type {
   PickedFile,
   PlatformAdapter,
   PlatformCapabilities,
+  SyncTransport,
 } from './types.js';
 
 export interface SavedFileRecord {
@@ -42,6 +43,7 @@ export interface MockPlatformAdapter extends PlatformAdapter {
 export interface MockPlatformAdapterOptions {
   capabilities?: Partial<PlatformCapabilities>;
   clock?: ClockProvider;
+  syncTransport?: SyncTransport;
 }
 
 const DEFAULT_CAPABILITIES: PlatformCapabilities = {
@@ -56,6 +58,7 @@ export function createMockPlatformAdapter(
 ): MockPlatformAdapter {
   const capabilities: PlatformCapabilities = {
     ...DEFAULT_CAPABILITIES,
+    ...(options.syncTransport ? { supportsSync: true } : {}),
     ...options.capabilities,
   };
   const clock = options.clock ?? new SystemClock();
@@ -162,6 +165,7 @@ export function createMockPlatformAdapter(
     ...(sessionStorage ? { sessionStorage } : {}),
     ...(browserTab ? { browserTab } : {}),
     ...(autofillOverlay ? { autofillOverlay } : {}),
+    ...(options.syncTransport ? { syncTransport: options.syncTransport } : {}),
     secureStorage: {
       async getSecret(key: string): Promise<string | null> {
         return secrets.get(key) ?? null;

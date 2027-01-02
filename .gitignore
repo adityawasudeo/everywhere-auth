@@ -178,3 +178,9 @@ apps/mobile/android/app/src/main/assets/public/
 apps/mobile/android/build/
 apps/mobile/android/local.properties
 
+# Sync server local SQLite database files
+services/sync-server/data/
+*.db
+*.db-wal
+*.db-shm
+

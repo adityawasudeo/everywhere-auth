@@ -1,0 +1,27 @@
+{
+  "name": "@everywhere-auth/sync-server",
+  "version": "0.0.3",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@everywhere-auth/core": "workspace:*",
+    "@hono/node-server": "^1.14.0",
+    "hono": "^4.7.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@everywhere-auth/platform": "workspace:*",
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.2"
+  },
+  "scripts": {
+    "dev": "node scripts/build.mjs && node --watch dist/server.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

@@ -27,6 +27,26 @@ jobs:
         if: runner.os == 'Linux'
       - run: pnpm test
       - run: pnpm build
+      - name: Smoke-test built sync-server bundle
+        if: runner.os == 'Linux'
+        run: |
+          node -e "
+            const { spawn } = require('node:child_process');
+            const child = spawn(process.execPath, ['services/sync-server/dist/server.mjs'], {
+              env: { ...process.env, PORT: '18787', HOST: '127.0.0.1', DB_PATH: ':memory:' },
+              stdio: 'inherit'
+            });
+            const fail = (err) => { child.kill('SIGTERM'); console.error(err); process.exit(1); };
+            setTimeout(async () => {
+              try {
+                const res = await fetch('http://127.0.0.1:18787/health');
+                const body = await res.json();
+                if (res.status !== 200 || body.ok !== true) throw new Error('Bad health: ' + JSON.stringify(body));
+                child.kill('SIGTERM');
+                process.exit(0);
+              } catch (e) { fail(e); }
+            }, 1000);
+          "
 
   e2e-web:
     runs-on: ubuntu-latest

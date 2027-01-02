@@ -5,3 +5,4 @@ export * from './otp/index.js';
 export * from './crypto/index.js';
 export * from './vault/index.js';
 export * from './brands/index.js';
+export * from './sync/index.js';

@@ -3,9 +3,11 @@
   "version": "0.0.3",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./hostname": "./src/brands/hostname.ts"
+    "./hostname": "./src/brands/hostname.ts",
+    "./sync-server": "./src/sync/server-exports.ts"
   },
   "dependencies": {
     "@everywhere-auth/platform": "workspace:*",

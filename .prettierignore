@@ -12,5 +12,9 @@ test-results
 .pnpm-store
 apps/mobile/ios
 apps/mobile/android
+services/sync-server/data
+*.db
+*.db-wal
+*.db-shm
 *.md
 

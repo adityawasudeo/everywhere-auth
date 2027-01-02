@@ -1,0 +1,36 @@
+services:
+  sync-server:
+    build:
+      context: ../..
+      dockerfile: services/sync-server/Dockerfile
+    container_name: everywhere-auth-sync
+    restart: unless-stopped
+    # Bind strictly to localhost; terminate TLS with Caddy / Nginx / Cloudflare Tunnel.
+    ports:
+      - '127.0.0.1:8787:8787'
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    environment:
+      PORT: '8787'
+      HOST: '0.0.0.0'
+      DB_PATH: '/data/sync.db'
+      MAX_VAULTS: '10000'
+      MAX_VAULT_RECORDS: '10000'
+      MAX_BLOB_BYTES: '16384'
+      MAX_ACTIVE_PAIRINGS_PER_VAULT: '5'
+      RATE_LIMIT_PER_MIN: '120'
+      PAIRING_TTL_MS: '60000'
+      CLOCK_SKEW_MS: '300000'
+      TRUST_PROXY: 'false'
+    volumes:
+      - sync-data:/data
+
+volumes:
+  sync-data:

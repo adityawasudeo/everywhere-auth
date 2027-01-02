@@ -40,6 +40,14 @@ const CORE_FORBIDDEN_PATTERNS = [
     group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
     message: 'packages/core must not import @everywhere-auth/extension.',
   },
+  {
+    group: [
+      '@everywhere-auth/sync-server',
+      '@everywhere-auth/sync-server/*',
+      '*services/sync-server*',
+    ],
+    message: 'packages/core must not import services/sync-server.',
+  },
   { group: ['react/*'], message: 'packages/core must not import react.' },
   { group: ['react-dom/*'], message: 'packages/core must not import react-dom.' },
   { group: ['node:*'], message: 'packages/core must not import Node built-ins.' },
@@ -73,6 +81,14 @@ const PLATFORM_FORBIDDEN_PATTERNS = [
     group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
     message: 'packages/platform must not import @everywhere-auth/extension.',
   },
+  {
+    group: [
+      '@everywhere-auth/sync-server',
+      '@everywhere-auth/sync-server/*',
+      '*services/sync-server*',
+    ],
+    message: 'packages/platform must not import services/sync-server.',
+  },
   { group: ['react/*'], message: 'packages/platform must not import react.' },
   { group: ['react-dom/*'], message: 'packages/platform must not import react-dom.' },
 ];
@@ -99,6 +115,14 @@ const UI_FORBIDDEN_PATTERNS = [
     group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
     message: 'packages/ui must not import @everywhere-auth/extension.',
   },
+  {
+    group: [
+      '@everywhere-auth/sync-server',
+      '@everywhere-auth/sync-server/*',
+      '*services/sync-server*',
+    ],
+    message: 'packages/ui must not import services/sync-server.',
+  },
 ];
 
 const CLIENT_FORBIDDEN_IMPORTS = [
@@ -121,6 +145,14 @@ const CLIENT_FORBIDDEN_PATTERNS = [
   {
     group: ['@everywhere-auth/extension', '@everywhere-auth/extension/*'],
     message: 'apps/client must not import @everywhere-auth/extension.',
+  },
+  {
+    group: [
+      '@everywhere-auth/sync-server',
+      '@everywhere-auth/sync-server/*',
+      '*services/sync-server*',
+    ],
+    message: 'apps/client must not import services/sync-server.',
   },
 ];
 
@@ -146,6 +178,55 @@ const EXTENSION_FORBIDDEN_PATTERNS = [
   {
     group: ['@everywhere-auth/client', '@everywhere-auth/client/*'],
     message: 'apps/extension must not import @everywhere-auth/client.',
+  },
+  {
+    group: [
+      '@everywhere-auth/sync-server',
+      '@everywhere-auth/sync-server/*',
+      '*services/sync-server*',
+    ],
+    message: 'apps/extension must not import services/sync-server.',
+  },
+];
+
+const SHELL_SYNC_SERVER_FORBIDDEN_PATTERNS = [
+  {
+    group: [
+      '@everywhere-auth/sync-server',
+      '@everywhere-auth/sync-server/*',
+      '*services/sync-server*',
+    ],
+    message: 'App shells must not import services/sync-server.',
+  },
+];
+
+const SYNC_SERVER_FORBIDDEN_IMPORTS = [
+  { name: 'react', message: 'services/sync-server must not import react.' },
+  { name: 'react-dom', message: 'services/sync-server must not import react-dom.' },
+  { name: 'electron', message: 'services/sync-server must not import electron.' },
+  {
+    name: '@everywhere-auth/ui',
+    message: 'services/sync-server must not import @everywhere-auth/ui.',
+  },
+];
+
+const SYNC_SERVER_FORBIDDEN_PATTERNS = [
+  { group: ['react/*'], message: 'services/sync-server must not import react.' },
+  { group: ['react-dom/*'], message: 'services/sync-server must not import react-dom.' },
+  { group: ['electron/*'], message: 'services/sync-server must not import electron.' },
+  { group: ['@capacitor/*'], message: 'services/sync-server must not import @capacitor/*.' },
+  {
+    group: [
+      '@everywhere-auth/desktop',
+      '@everywhere-auth/desktop/*',
+      '@everywhere-auth/mobile',
+      '@everywhere-auth/mobile/*',
+      '@everywhere-auth/extension',
+      '@everywhere-auth/extension/*',
+      '@everywhere-auth/client',
+      '@everywhere-auth/client/*',
+    ],
+    message: 'services/sync-server must not import app shells.',
   },
 ];
 
@@ -273,6 +354,7 @@ export default tseslint.config(
         'fetch',
         'XMLHttpRequest',
         'WebSocket',
+        'EventSource',
         'chrome',
       ],
     },
@@ -296,6 +378,7 @@ export default tseslint.config(
         'fetch',
         'XMLHttpRequest',
         'WebSocket',
+        'EventSource',
         'chrome',
       ],
     },
@@ -401,6 +484,14 @@ export default tseslint.config(
         ...globals.node,
       },
     },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: SHELL_SYNC_SERVER_FORBIDDEN_PATTERNS,
+        },
+      ],
+    },
   },
   {
     files: ['apps/mobile/**/*.{ts,mts,mjs,js}'],
@@ -409,6 +500,32 @@ export default tseslint.config(
         ...globals.es2022,
         ...globals.node,
       },
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: SHELL_SYNC_SERVER_FORBIDDEN_PATTERNS,
+        },
+      ],
+    },
+  },
+  {
+    files: ['services/sync-server/**/*.{ts,mts,mjs,js}'],
+    languageOptions: {
+      globals: {
+        ...globals.es2022,
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: SYNC_SERVER_FORBIDDEN_IMPORTS,
+          patterns: SYNC_SERVER_FORBIDDEN_PATTERNS,
+        },
+      ],
     },
   },
   eslintConfigPrettier

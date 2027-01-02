@@ -11,7 +11,13 @@ export type CoreErrorCode =
   | 'VAULT_LOCKED'
   | 'ACCOUNT_NOT_FOUND'
   | 'INVALID_ACCOUNT'
-  | 'INVALID_IMPORT_RESOLUTION';
+  | 'INVALID_IMPORT_RESOLUTION'
+  | 'SYNC_ERROR'
+  | 'SYNC_AUTH_ERROR'
+  | 'SYNC_CONFLICT_ERROR'
+  | 'SYNC_PAIRING_ERROR'
+  | 'INVALID_RECOVERY_KEY'
+  | 'SYNC_NETWORK_ERROR';
 
 /** Base error class for all domain errors in `@everywhere-auth/core`. */
 export class CoreError extends Error {
@@ -105,5 +111,51 @@ export class InvalidAccountError extends CoreError {
 export class InvalidImportResolutionError extends CoreError {
   constructor(message: string) {
     super('INVALID_IMPORT_RESOLUTION', message);
+  }
+}
+
+export class SyncError extends CoreError {
+  constructor(message: string, code: CoreErrorCode = 'SYNC_ERROR', options?: { cause?: unknown }) {
+    super(code, message, options);
+  }
+}
+
+export class SyncAuthError extends SyncError {
+  constructor(message = 'Sync authentication failed', options?: { cause?: unknown }) {
+    super(message, 'SYNC_AUTH_ERROR', options);
+  }
+}
+
+export class SyncConflictError extends SyncError {
+  readonly conflicts: string[];
+
+  constructor(
+    message = 'Sync conflict could not be resolved after retries',
+    conflicts: string[] = [],
+    options?: { cause?: unknown }
+  ) {
+    super(message, 'SYNC_CONFLICT_ERROR', options);
+    this.conflicts = conflicts;
+  }
+}
+
+export class SyncPairingError extends SyncError {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, 'SYNC_PAIRING_ERROR', options);
+  }
+}
+
+export class InvalidRecoveryKeyError extends SyncError {
+  constructor(message = 'Invalid sync recovery key', options?: { cause?: unknown }) {
+    super(message, 'INVALID_RECOVERY_KEY', options);
+  }
+}
+
+export class SyncNetworkError extends SyncError {
+  readonly status?: number;
+
+  constructor(message: string, status?: number, options?: { cause?: unknown }) {
+    super(message, 'SYNC_NETWORK_ERROR', options);
+    this.status = status;
   }
 }

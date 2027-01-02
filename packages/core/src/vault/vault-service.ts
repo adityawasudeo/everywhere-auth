@@ -24,6 +24,7 @@ import {
   MAX_ACCOUNT_ID_LENGTH,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_ISSUER_LENGTH,
+  MAX_VAULT_ACCOUNTS,
   type AccountRecord,
   type CreateAccountInput,
   type UpdateAccountInput,
@@ -56,10 +57,20 @@ export class VaultService {
   private readonly generateId: () => string;
   private vek: Uint8Array | null = null;
   private vault: VaultPayloadV1 | null = null;
+  private mutationQueue: Promise<void> = Promise.resolve();
 
   constructor(platform: PlatformAdapter, options?: { idGenerator?: () => string }) {
     this.platform = platform;
     this.generateId = options?.idGenerator ?? (() => globalThis.crypto.randomUUID());
+  }
+
+  private runSerialized<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.mutationQueue.then(fn, fn);
+    this.mutationQueue = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
   }
 
   isUnlocked(): boolean {
@@ -224,226 +235,280 @@ export class VaultService {
     return found ? cloneAccount(found) : null;
   }
 
-  async addAccount(input: CreateAccountInput): Promise<AccountRecord> {
-    const { vek, vault } = this.requireUnlocked();
-
-    const displayName = input.displayName.trim();
-    if (!displayName || displayName.length > MAX_DISPLAY_NAME_LENGTH) {
-      throw new InvalidAccountError(
-        `Account displayName must be between 1 and ${MAX_DISPLAY_NAME_LENGTH} characters`
-      );
-    }
-
-    const issuer = (input.issuer ?? '').trim();
-    if (issuer.length > MAX_ISSUER_LENGTH) {
-      throw new InvalidAccountError(`Account issuer must be at most ${MAX_ISSUER_LENGTH} chars`);
-    }
-
-    const accountId = (input.accountId ?? '').trim();
-    if (accountId.length > MAX_ACCOUNT_ID_LENGTH) {
-      throw new InvalidAccountError(
-        `Account accountId must be at most ${MAX_ACCOUNT_ID_LENGTH} chars`
-      );
-    }
-
-    const secret = normalizeBase32(input.secret);
-    const type = input.type ?? 'totp';
-    const algorithm = input.algorithm ?? 'SHA-1';
-    const digits = input.digits ?? 6;
-    const period = input.period ?? DEFAULT_TOTP_PERIOD;
-
-    if (!Number.isInteger(period) || period < MIN_TOTP_PERIOD || period > MAX_TOTP_PERIOD) {
-      throw new InvalidAccountError(
-        `Period must be an integer between ${MIN_TOTP_PERIOD} and ${MAX_TOTP_PERIOD}`
-      );
-    }
-
-    let counter: number | undefined;
-    if (type === 'hotp') {
-      counter = input.counter ?? 0;
-      if (!Number.isSafeInteger(counter) || counter < 0) {
-        throw new InvalidAccountError('HOTP counter must be a non-negative safe integer');
-      }
-    }
-
-    if (input.customColor !== undefined && !HEX_COLOR_RE.test(input.customColor)) {
-      throw new InvalidAccountError('customColor must be a #RRGGBB hex string');
-    }
-
-    let brandSlug = input.brandSlug?.trim() || undefined;
-    if (brandSlug === undefined) {
-      const matched = matchBrand({ issuer, accountId, displayName });
-      if (matched.slug !== null) {
-        brandSlug = matched.slug;
-      }
-    }
-
-    const nowIso = new Date(this.platform.clock.now()).toISOString();
-    const candidate: AccountRecord = {
-      id: this.generateId(),
-      displayName,
-      issuer,
-      accountId,
-      secret,
-      type,
-      algorithm,
-      digits,
-      period,
-      ...(counter !== undefined ? { counter } : {}),
-      ...(brandSlug !== undefined ? { brandSlug } : {}),
-      ...(input.customColor !== undefined ? { customColor: input.customColor } : {}),
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      deletedAt: null,
-      revision: 1,
-    };
-
-    const parsed = AccountRecordSchema.safeParse(candidate);
-    if (!parsed.success) {
-      throw new InvalidAccountError(
-        `Invalid account fields: ${parsed.error.issues[0]?.message ?? 'schema validation failed'}`
-      );
-    }
-
-    const record = parsed.data;
-    const nextVault: VaultPayloadV1 = {
-      ...vault,
-      accounts: [...vault.accounts, record],
-    };
-    await this.commitVault(nextVault, vek);
-    return cloneAccount(record);
+  getVaultId(): string {
+    const { vault } = this.requireUnlocked();
+    return vault.vaultId;
   }
 
-  async updateAccount(id: string, patch: UpdateAccountInput): Promise<AccountRecord> {
-    const { vek, vault } = this.requireUnlocked();
-    const idx = vault.accounts.findIndex((a) => a.id === id && a.deletedAt === null);
-    if (idx === -1) {
-      throw new AccountNotFoundError(id);
-    }
+  /** Return clones of all vault records, including soft-deleted sync tombstones. */
+  getAllRecordsIncludingTombstones(): AccountRecord[] {
+    const { vault } = this.requireUnlocked();
+    return vault.accounts.map(cloneAccount);
+  }
 
-    const current = vault.accounts[idx]!;
-    let displayName = current.displayName;
-    if (patch.displayName !== undefined) {
-      displayName = patch.displayName.trim();
+  /**
+   * Atomically persist a full merged set of account records (active + tombstones)
+   * without bumping revisions, used by `SyncService` after delta merge.
+   */
+  applySyncedRecords(records: AccountRecord[]): Promise<void> {
+    return this.runSerialized(async () => {
+      const { vek, vault } = this.requireUnlocked();
+      if (records.length > MAX_VAULT_ACCOUNTS) {
+        throw new InvalidAccountError(
+          `Synced vault exceeds maximum ${MAX_VAULT_ACCOUNTS} accounts`
+        );
+      }
+      const seenIds = new Set<string>();
+      const validated: AccountRecord[] = [];
+      for (const record of records) {
+        const parsed = AccountRecordSchema.safeParse(record);
+        if (!parsed.success) {
+          throw new InvalidAccountError(
+            `Invalid synced record: ${parsed.error.issues[0]?.message ?? 'schema validation failed'}`
+          );
+        }
+        if (seenIds.has(parsed.data.id)) {
+          throw new InvalidAccountError(
+            `Duplicate account ID in synced records: ${parsed.data.id}`
+          );
+        }
+        seenIds.add(parsed.data.id);
+        validated.push(
+          parsed.data.deletedAt !== null ? { ...parsed.data, secret: '' } : parsed.data
+        );
+      }
+      await this.commitVault({ ...vault, accounts: validated }, vek);
+    });
+  }
+
+  addAccount(input: CreateAccountInput): Promise<AccountRecord> {
+    return this.runSerialized(async () => {
+      const { vek, vault } = this.requireUnlocked();
+
+      const displayName = input.displayName.trim();
       if (!displayName || displayName.length > MAX_DISPLAY_NAME_LENGTH) {
         throw new InvalidAccountError(
           `Account displayName must be between 1 and ${MAX_DISPLAY_NAME_LENGTH} characters`
         );
       }
-    }
 
-    const issuer = patch.issuer !== undefined ? patch.issuer.trim() : current.issuer;
-    if (issuer.length > MAX_ISSUER_LENGTH) {
-      throw new InvalidAccountError(`Account issuer must be at most ${MAX_ISSUER_LENGTH} chars`);
-    }
+      const issuer = (input.issuer ?? '').trim();
+      if (issuer.length > MAX_ISSUER_LENGTH) {
+        throw new InvalidAccountError(`Account issuer must be at most ${MAX_ISSUER_LENGTH} chars`);
+      }
 
-    const accountId = patch.accountId !== undefined ? patch.accountId.trim() : current.accountId;
-    if (accountId.length > MAX_ACCOUNT_ID_LENGTH) {
-      throw new InvalidAccountError(
-        `Account accountId must be at most ${MAX_ACCOUNT_ID_LENGTH} chars`
-      );
-    }
+      const accountId = (input.accountId ?? '').trim();
+      if (accountId.length > MAX_ACCOUNT_ID_LENGTH) {
+        throw new InvalidAccountError(
+          `Account accountId must be at most ${MAX_ACCOUNT_ID_LENGTH} chars`
+        );
+      }
 
-    let brandSlug = current.brandSlug;
-    if (patch.brandSlug === null) {
-      brandSlug = undefined;
-    } else if (patch.brandSlug !== undefined) {
-      brandSlug = patch.brandSlug.trim() || undefined;
-    }
+      const secret = normalizeBase32(input.secret);
+      const type = input.type ?? 'totp';
+      const algorithm = input.algorithm ?? 'SHA-1';
+      const digits = input.digits ?? 6;
+      const period = input.period ?? DEFAULT_TOTP_PERIOD;
 
-    let customColor = current.customColor;
-    if (patch.customColor === null) {
-      customColor = undefined;
-    } else if (patch.customColor !== undefined) {
-      if (!HEX_COLOR_RE.test(patch.customColor)) {
+      if (!Number.isInteger(period) || period < MIN_TOTP_PERIOD || period > MAX_TOTP_PERIOD) {
+        throw new InvalidAccountError(
+          `Period must be an integer between ${MIN_TOTP_PERIOD} and ${MAX_TOTP_PERIOD}`
+        );
+      }
+
+      let counter: number | undefined;
+      if (type === 'hotp') {
+        counter = input.counter ?? 0;
+        if (!Number.isSafeInteger(counter) || counter < 0) {
+          throw new InvalidAccountError('HOTP counter must be a non-negative safe integer');
+        }
+      }
+
+      if (input.customColor !== undefined && !HEX_COLOR_RE.test(input.customColor)) {
         throw new InvalidAccountError('customColor must be a #RRGGBB hex string');
       }
-      customColor = patch.customColor;
-    }
 
-    const nowIso = new Date(this.platform.clock.now()).toISOString();
-    const candidate: AccountRecord = {
-      ...current,
-      displayName,
-      issuer,
-      accountId,
-      createdAt: current.createdAt,
-      updatedAt: nowIso,
-      revision: current.revision + 1,
-    };
+      let brandSlug = input.brandSlug?.trim() || undefined;
+      if (brandSlug === undefined) {
+        const matched = matchBrand({ issuer, accountId, displayName });
+        if (matched.slug !== null) {
+          brandSlug = matched.slug;
+        }
+      }
 
-    if (brandSlug !== undefined) {
-      candidate.brandSlug = brandSlug;
-    } else {
-      delete candidate.brandSlug;
-    }
+      const nowIso = new Date(this.platform.clock.now()).toISOString();
+      const candidate: AccountRecord = {
+        id: this.generateId(),
+        displayName,
+        issuer,
+        accountId,
+        secret,
+        type,
+        algorithm,
+        digits,
+        period,
+        ...(counter !== undefined ? { counter } : {}),
+        ...(brandSlug !== undefined ? { brandSlug } : {}),
+        ...(input.customColor !== undefined ? { customColor: input.customColor } : {}),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        deletedAt: null,
+        revision: 1,
+      };
 
-    if (customColor !== undefined) {
-      candidate.customColor = customColor;
-    } else {
-      delete candidate.customColor;
-    }
+      const parsed = AccountRecordSchema.safeParse(candidate);
+      if (!parsed.success) {
+        throw new InvalidAccountError(
+          `Invalid account fields: ${parsed.error.issues[0]?.message ?? 'schema validation failed'}`
+        );
+      }
 
-    const parsed = AccountRecordSchema.safeParse(candidate);
-    if (!parsed.success) {
-      throw new InvalidAccountError(
-        `Invalid account update: ${parsed.error.issues[0]?.message ?? 'schema validation failed'}`
-      );
-    }
-
-    const updated = parsed.data;
-    const nextAccounts = vault.accounts.slice();
-    nextAccounts[idx] = updated;
-    await this.commitVault({ ...vault, accounts: nextAccounts }, vek);
-    return cloneAccount(updated);
+      const record = parsed.data;
+      const nextVault: VaultPayloadV1 = {
+        ...vault,
+        accounts: [...vault.accounts, record],
+      };
+      await this.commitVault(nextVault, vek);
+      return cloneAccount(record);
+    });
   }
 
-  async deleteAccount(id: string): Promise<void> {
-    const { vek, vault } = this.requireUnlocked();
-    const idx = vault.accounts.findIndex((a) => a.id === id && a.deletedAt === null);
-    if (idx === -1) {
-      throw new AccountNotFoundError(id);
-    }
+  updateAccount(id: string, patch: UpdateAccountInput): Promise<AccountRecord> {
+    return this.runSerialized(async () => {
+      const { vek, vault } = this.requireUnlocked();
+      const idx = vault.accounts.findIndex((a) => a.id === id && a.deletedAt === null);
+      if (idx === -1) {
+        throw new AccountNotFoundError(id);
+      }
 
-    const current = vault.accounts[idx]!;
-    const nowIso = new Date(this.platform.clock.now()).toISOString();
-    const nextAccounts = vault.accounts.slice();
-    // Scrub live 2FA secret when converting to a Phase 2 sync tombstone
-    nextAccounts[idx] = {
-      ...current,
-      secret: '',
-      deletedAt: nowIso,
-      updatedAt: nowIso,
-      revision: current.revision + 1,
-    };
+      const current = vault.accounts[idx]!;
+      let displayName = current.displayName;
+      if (patch.displayName !== undefined) {
+        displayName = patch.displayName.trim();
+        if (!displayName || displayName.length > MAX_DISPLAY_NAME_LENGTH) {
+          throw new InvalidAccountError(
+            `Account displayName must be between 1 and ${MAX_DISPLAY_NAME_LENGTH} characters`
+          );
+        }
+      }
 
-    await this.commitVault({ ...vault, accounts: nextAccounts }, vek);
+      const issuer = patch.issuer !== undefined ? patch.issuer.trim() : current.issuer;
+      if (issuer.length > MAX_ISSUER_LENGTH) {
+        throw new InvalidAccountError(`Account issuer must be at most ${MAX_ISSUER_LENGTH} chars`);
+      }
+
+      const accountId = patch.accountId !== undefined ? patch.accountId.trim() : current.accountId;
+      if (accountId.length > MAX_ACCOUNT_ID_LENGTH) {
+        throw new InvalidAccountError(
+          `Account accountId must be at most ${MAX_ACCOUNT_ID_LENGTH} chars`
+        );
+      }
+
+      let brandSlug = current.brandSlug;
+      if (patch.brandSlug === null) {
+        brandSlug = undefined;
+      } else if (patch.brandSlug !== undefined) {
+        brandSlug = patch.brandSlug.trim() || undefined;
+      }
+
+      let customColor = current.customColor;
+      if (patch.customColor === null) {
+        customColor = undefined;
+      } else if (patch.customColor !== undefined) {
+        if (!HEX_COLOR_RE.test(patch.customColor)) {
+          throw new InvalidAccountError('customColor must be a #RRGGBB hex string');
+        }
+        customColor = patch.customColor;
+      }
+
+      const nowIso = new Date(this.platform.clock.now()).toISOString();
+      const candidate: AccountRecord = {
+        ...current,
+        displayName,
+        issuer,
+        accountId,
+        createdAt: current.createdAt,
+        updatedAt: nowIso,
+        revision: current.revision + 1,
+      };
+
+      if (brandSlug !== undefined) {
+        candidate.brandSlug = brandSlug;
+      } else {
+        delete candidate.brandSlug;
+      }
+
+      if (customColor !== undefined) {
+        candidate.customColor = customColor;
+      } else {
+        delete candidate.customColor;
+      }
+
+      const parsed = AccountRecordSchema.safeParse(candidate);
+      if (!parsed.success) {
+        throw new InvalidAccountError(
+          `Invalid account update: ${parsed.error.issues[0]?.message ?? 'schema validation failed'}`
+        );
+      }
+
+      const updated = parsed.data;
+      const nextAccounts = vault.accounts.slice();
+      nextAccounts[idx] = updated;
+      await this.commitVault({ ...vault, accounts: nextAccounts }, vek);
+      return cloneAccount(updated);
+    });
   }
 
-  async incrementHotpCounter(id: string): Promise<AccountRecord> {
-    const { vek, vault } = this.requireUnlocked();
-    const idx = vault.accounts.findIndex((a) => a.id === id && a.deletedAt === null);
-    if (idx === -1) {
-      throw new AccountNotFoundError(id);
-    }
+  deleteAccount(id: string): Promise<void> {
+    return this.runSerialized(async () => {
+      const { vek, vault } = this.requireUnlocked();
+      const idx = vault.accounts.findIndex((a) => a.id === id && a.deletedAt === null);
+      if (idx === -1) {
+        throw new AccountNotFoundError(id);
+      }
 
-    const current = vault.accounts[idx]!;
-    if (current.type !== 'hotp') {
-      throw new InvalidAccountError(`Account ${id} is not an HOTP account`);
-    }
+      const current = vault.accounts[idx]!;
+      const nowIso = new Date(this.platform.clock.now()).toISOString();
+      const nextAccounts = vault.accounts.slice();
+      // Scrub live 2FA secret when converting to a Phase 2 sync tombstone
+      nextAccounts[idx] = {
+        ...current,
+        secret: '',
+        deletedAt: nowIso,
+        updatedAt: nowIso,
+        revision: current.revision + 1,
+      };
 
-    const nowIso = new Date(this.platform.clock.now()).toISOString();
-    const updated: AccountRecord = {
-      ...current,
-      counter: (current.counter ?? 0) + 1,
-      updatedAt: nowIso,
-      revision: current.revision + 1,
-    };
+      await this.commitVault({ ...vault, accounts: nextAccounts }, vek);
+    });
+  }
 
-    const nextAccounts = vault.accounts.slice();
-    nextAccounts[idx] = updated;
-    await this.commitVault({ ...vault, accounts: nextAccounts }, vek);
-    return cloneAccount(updated);
+  incrementHotpCounter(id: string): Promise<AccountRecord> {
+    return this.runSerialized(async () => {
+      const { vek, vault } = this.requireUnlocked();
+      const idx = vault.accounts.findIndex((a) => a.id === id && a.deletedAt === null);
+      if (idx === -1) {
+        throw new AccountNotFoundError(id);
+      }
+
+      const current = vault.accounts[idx]!;
+      if (current.type !== 'hotp') {
+        throw new InvalidAccountError(`Account ${id} is not an HOTP account`);
+      }
+
+      const nowIso = new Date(this.platform.clock.now()).toISOString();
+      const updated: AccountRecord = {
+        ...current,
+        counter: (current.counter ?? 0) + 1,
+        updatedAt: nowIso,
+        revision: current.revision + 1,
+      };
+
+      const nextAccounts = vault.accounts.slice();
+      nextAccounts[idx] = updated;
+      await this.commitVault({ ...vault, accounts: nextAccounts }, vek);
+      return cloneAccount(updated);
+    });
   }
 
   async exportEncrypted(passphrase: string): Promise<Uint8Array> {
@@ -457,20 +522,22 @@ export class VaultService {
     return analyzeImport(vault.accounts, payload.accounts);
   }
 
-  async commitImport(
+  commitImport(
     analysis: ImportAnalysis,
     resolutions: ReadonlyMap<number, ConflictResolutionAction>
   ): Promise<ImportSummary> {
-    const { vek, vault } = this.requireUnlocked();
-    const { accounts, summary } = applyImportMerge(
-      vault.accounts,
-      analysis,
-      resolutions,
-      this.platform.clock,
-      this.generateId
-    );
-    await this.commitVault({ ...vault, accounts }, vek);
-    return summary;
+    return this.runSerialized(async () => {
+      const { vek, vault } = this.requireUnlocked();
+      const { accounts, summary } = applyImportMerge(
+        vault.accounts,
+        analysis,
+        resolutions,
+        this.platform.clock,
+        this.generateId
+      );
+      await this.commitVault({ ...vault, accounts }, vek);
+      return summary;
+    });
   }
 
   async wipeAllData(): Promise<void> {

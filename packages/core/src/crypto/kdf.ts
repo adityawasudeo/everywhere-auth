@@ -5,10 +5,9 @@ import {
   bytesToBase64,
   constantTimeEqual,
   randomBytes,
-  toBufferSource,
-  utf8ToBytes,
   zeroize,
 } from './encoding.js';
+export { deriveHkdfKey } from './hkdf.js';
 
 /** Fixed OWASP Argon2id parameters (locked across all platforms). */
 export const ARGON2ID_PARAMS = {
@@ -43,43 +42,6 @@ export async function deriveArgon2idKey(passphrase: string, salt: Uint8Array): P
     hashLength: ARGON2ID_PARAMS.hashLength,
     outputType: 'binary',
   });
-}
-
-/** Derive a domain-separated key via Web Crypto HKDF-SHA256. */
-export async function deriveHkdfKey(
-  ikm: Uint8Array,
-  salt: Uint8Array,
-  info: string,
-  lengthBytes = 32
-): Promise<Uint8Array> {
-  if (ikm.byteLength === 0) {
-    throw new VaultCryptoError('HKDF input key material must not be empty');
-  }
-  if (!Number.isInteger(lengthBytes) || lengthBytes < 16 || lengthBytes > 64) {
-    throw new VaultCryptoError(`HKDF output length must be between 16 and 64 bytes`);
-  }
-
-  const ikmSource = toBufferSource(ikm);
-  try {
-    const baseKey = await globalThis.crypto.subtle.importKey('raw', ikmSource, 'HKDF', false, [
-      'deriveBits',
-    ]);
-
-    const bits = await globalThis.crypto.subtle.deriveBits(
-      {
-        name: 'HKDF',
-        hash: 'SHA-256',
-        salt: toBufferSource(salt),
-        info: toBufferSource(utf8ToBytes(info)),
-      },
-      baseKey,
-      lengthBytes * 8
-    );
-
-    return new Uint8Array(bits);
-  } finally {
-    zeroize(ikmSource);
-  }
 }
 
 /** Hash a local App Lock PIN using Argon2id with a 16-byte salt. */

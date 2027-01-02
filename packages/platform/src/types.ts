@@ -9,6 +9,7 @@ export interface PlatformCapabilities {
   supportsPassphraseVekWrap?: boolean;
   hasTabQrScanner?: boolean;
   hasAutofillOverlay?: boolean;
+  supportsSync?: boolean;
 }
 
 export interface ClockProvider {
@@ -83,6 +84,34 @@ export interface AutofillOverlayAdapter {
   setEnabled(enabled: boolean): Promise<boolean>;
 }
 
+export type SyncPermissionStatus = 'granted' | 'denied' | 'prompt';
+
+export interface SyncHttpRequest {
+  method: 'GET' | 'POST' | 'DELETE';
+  /** Fully normalized URL (origin + path, no query/hash/credentials). */
+  url: string;
+  headers: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+}
+
+export interface SyncHttpResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+export interface SyncTransport {
+  /** Check whether requests to `serverUrl`'s origin are currently permitted. */
+  checkPermission(serverUrl: string): Promise<SyncPermissionStatus>;
+  /** Request permission to talk to `serverUrl`'s origin (e.g. Chrome optional_host_permissions). */
+  requestPermission(serverUrl: string): Promise<boolean>;
+  /** Revoke permission for `serverUrl`'s origin when disabling sync (no-op if unsupported). */
+  revokePermission?(serverUrl: string): Promise<void>;
+  /** Execute an origin-pinned HTTP request with zero ambient cookies or credentials. */
+  request(req: SyncHttpRequest): Promise<SyncHttpResponse>;
+}
+
 export interface PlatformAdapter {
   capabilities: PlatformCapabilities;
   secureStorage: SecureStorageAdapter;
@@ -95,4 +124,5 @@ export interface PlatformAdapter {
   sessionStorage?: EphemeralSessionStorageAdapter;
   browserTab?: BrowserTabAdapter;
   autofillOverlay?: AutofillOverlayAdapter;
+  syncTransport?: SyncTransport;
 }
