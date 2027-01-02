@@ -66,6 +66,8 @@ function classifySyncError(err: unknown): { status: SyncStatus; message: string 
   return { status: 'error', message };
 }
 
+export const DEFAULT_SYNC_SERVER_URL = 'https://ea.wasudeo.com';
+
 export interface SyncProviderProps {
   defaultSyncServerUrl?: string;
   children: ReactNode;
@@ -538,7 +540,9 @@ export function SyncProvider({ defaultSyncServerUrl, children }: SyncProviderPro
       isEnabled,
       status,
       serverUrl,
-      defaultSyncServerUrl: defaultSyncServerUrl?.trim() ? defaultSyncServerUrl.trim() : null,
+      defaultSyncServerUrl: defaultSyncServerUrl?.trim()
+        ? defaultSyncServerUrl.trim()
+        : DEFAULT_SYNC_SERVER_URL,
       lastSyncedAt,
       pendingCount,
       lastError,

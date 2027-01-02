@@ -85,7 +85,7 @@ export function SyncSettingsModal({
     e.preventDefault();
     const trimmed = urlInput.trim();
     if (!trimmed) {
-      setFormError('Enter your sync server URL (e.g., https://sync.example.com).');
+      setFormError('Enter your sync server URL (e.g., https://ea.wasudeo.com).');
       return;
     }
     const epoch = openEpochRef.current;
@@ -256,7 +256,7 @@ export function SyncSettingsModal({
                   type="url"
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="https://sync.example.com"
+                  placeholder="https://ea.wasudeo.com"
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="none"
@@ -264,9 +264,6 @@ export function SyncSettingsModal({
                   data-testid="sync-server-url-input"
                   className="mt-1 h-10 w-full rounded-xl border border-border-subtle bg-subtle px-3 text-sm text-primary placeholder:text-muted focus:border-accent"
                 />
-                <p className="mt-1 text-xs text-muted">
-                  Requires HTTPS (or localhost for local development).
-                </p>
               </div>
 
               <button

@@ -62,7 +62,7 @@ Keep your codes docked right next to the site you're signing into. Your phone ca
 ## Everything Else You'd Expect (and a Few Things You'll Love)
 
 - **Instant visual recognition** — Crisp logos and matching colors for Gmail, GitHub, AWS, Slack, Cloudflare, Stripe, and 70+ everyday services.
-- **100% offline. Zero creeps.** — Every code is generated right on your device. No sign-up, no servers watching, no internet required.
+- **Offline-first. Zero creeps.** — Every code is generated right on your device. No sign-up, no tracking, no internet required—unless you opt into Private Sync.
 - **Encrypted backups you control** — Save all your accounts to a single passphrase-protected file. Moving to a new laptop or phone takes seconds.
 - **Imports that never nuke your data** — Existing accounts are never silently overwritten. If something overlaps, you choose: replace it, keep both, or skip.
 - **Phone-to-laptop transfer by QR** — Move accounts between devices by scanning a QR code—even on airplane mode.
@@ -71,9 +71,14 @@ Keep your codes docked right next to the site you're signing into. Your phone ca
 
 ---
 
-## Coming Next
+## Private Sync (Optional)
 
-- **Private Sync (Optional)** — Automatic sync across all your devices, built so nothing in between can ever peek at your accounts or codes.
+Keep your laptop, phone, and Chrome Extension in sync automatically—without handing your secrets to the cloud.
+
+- **Zero-knowledge end-to-end encryption** — Your vault is encrypted on your device before a single byte leaves. The sync server only stores opaque ciphertext and can never see your accounts or codes.
+- **60-second device pairing** — Scan a one-time QR code (or type a short code) and match a 6-digit verification number on both screens. No email, no account, no cloud password.
+- **Automatic conflict-free merging** — Add or edit accounts offline on any device; changes merge cleanly the next time you're online.
+- **Origin-pinned & self-hostable** — Sync is off by default and locked strictly to the single server you choose. Run your own lightweight sync relay in minutes using the included `services/sync-server` and `deploy/templates/` configs.
 
 ---
 

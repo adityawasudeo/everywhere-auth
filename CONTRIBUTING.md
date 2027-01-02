@@ -27,11 +27,12 @@ pnpm test:e2e:electron  # Desktop Electron E2E test
 pnpm test:e2e:extension # Chrome MV3 Extension E2E test
 ```
 
-## Platform Guides
+## Platform & Service Guides
 
 - **Desktop (Electron):** [`apps/desktop/README.md`](apps/desktop/README.md)
 - **Mobile (Capacitor iOS & Android):** [`apps/mobile/README.md`](apps/mobile/README.md)
 - **Chrome Extension (MV3):** [`apps/extension/README.md`](apps/extension/README.md)
+- **Zero-Knowledge Sync Server:** [`services/sync-server/`](services/sync-server/) (with self-hosting templates in [`deploy/templates/`](deploy/templates/))
 
 ## Non-Negotiable Rules
 
@@ -39,9 +40,9 @@ pnpm test:e2e:extension # Chrome MV3 Extension E2E test
    - `packages/core` — pure TypeScript only (no React, Electron, Capacitor, Node `fs`, or DOM globals).
    - `packages/platform` — pure TypeScript interfaces, clocks, and mocks.
    - `packages/ui` — shared React UI; access OS/browser features only through `PlatformContext`.
-2. **Offline-first & zero telemetry:** No analytics, crash reporters, external fonts/icons, or unprompted network requests. Runtime CSP enforces `connect-src 'none'`.
-3. **Zero plaintext secrets:** Secrets must never touch disk or exports unencrypted.
-4. **Fixed crypto primitives:** Use Web Crypto (`crypto.subtle`) and `hash-wasm` (Argon2id `m=65536 KiB, t=3, p=1`). Never roll custom crypto.
+2. **Offline-first & zero telemetry:** No analytics, crash reporters, external fonts/icons, or unprompted network requests. Standalone mode enforces `connect-src 'none'`; opt-in sync uses fail-closed, origin-pinned platform transports restricted strictly to the single paired sync server origin.
+3. **Zero plaintext secrets:** Secrets must never touch disk, exports, or sync payloads unencrypted.
+4. **Fixed crypto primitives:** Use Web Crypto (`crypto.subtle` for HMAC, AES-256-GCM, HKDF-SHA256, ECDH P-256) and `hash-wasm` (Argon2id `m=65536 KiB, t=3, p=1`). Never roll custom crypto.
 5. **Deterministic tests:** Always inject `ClockProvider` and `MockPlatformAdapter` instead of relying on real wall-clock timing.
 
 ## Architecture & Workflow Docs
