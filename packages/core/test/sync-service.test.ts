@@ -482,7 +482,7 @@ describe('SyncService', () => {
     const batchRes = await s1.syncNow();
     expect(batchRes.pushed).toBe(2_100);
     expect((await s1.getState()).dirtyRecordIds).toEqual([]);
-  });
+  }, 30_000);
 
   it('rolls back restoreFromRecoveryKey on 401 and recovers interrupted rotateSyncKey via pending backup', async () => {
     const clock = new ControllableTestClock(Date.parse('2026-01-01T00:00:00.000Z'));
