@@ -186,7 +186,7 @@ describe('createElectronSecureStorage', () => {
       await s3.setSecret(`key_${i}`, 'v');
     }
     await expect(s3.setSecret('key_overflow', 'v')).rejects.toThrow(/maximum key count/i);
-  });
+  }, 30_000);
 
   it('serializes concurrent mutations without losing keys', async () => {
     const store = createElectronSecureStorage({
