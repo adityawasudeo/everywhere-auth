@@ -1,14 +1,22 @@
 import { useTheme } from '../context/ThemeContext.js';
 import { CloseIcon, MenuIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon, AppLogo } from './Icons.js';
+import { SyncStatusPill } from './sync/SyncStatusPill.js';
 
 export interface AppHeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onOpenMenu: () => void;
   onOpenAdd: () => void;
+  onOpenSync?: () => void;
 }
 
-export function AppHeader({ searchQuery, onSearchChange, onOpenMenu, onOpenAdd }: AppHeaderProps) {
+export function AppHeader({
+  searchQuery,
+  onSearchChange,
+  onOpenMenu,
+  onOpenAdd,
+  onOpenSync,
+}: AppHeaderProps) {
   const { resolvedTheme, toggleTheme } = useTheme();
 
   return (
@@ -34,6 +42,7 @@ export function AppHeader({ searchQuery, onSearchChange, onOpenMenu, onOpenAdd }
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
+            {onOpenSync && <SyncStatusPill onClick={onOpenSync} />}
             <button
               type="button"
               onClick={() => void toggleTheme()}

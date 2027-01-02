@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useSync } from '../context/SyncContext.js';
 import { useTheme, type ThemePreference } from '../context/ThemeContext.js';
 import { useVault } from '../context/VaultContext.js';
 import { useFocusTrap } from '../hooks/useFocusTrap.js';
@@ -8,6 +9,7 @@ import {
   DownloadIcon,
   LockIcon,
   QrCodeIcon,
+  RefreshIcon,
   TrashIcon,
   UploadIcon,
 } from './Icons.js';
@@ -18,6 +20,7 @@ export interface HamburgerMenuProps {
   onExport: () => void;
   onImport: () => void;
   onQrTransfer: () => void;
+  onSync?: () => void;
   onDeleteAccounts: () => void;
   onSecurity: () => void;
 }
@@ -34,11 +37,13 @@ export function HamburgerMenu({
   onExport,
   onImport,
   onQrTransfer,
+  onSync,
   onDeleteAccounts,
   onSecurity,
 }: HamburgerMenuProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   useFocusTrap(drawerRef, isOpen, onClose);
+  const { isSupported: supportsSync } = useSync();
   const { preference, setPreference } = useTheme();
   const { hasPinLock, lockNow } = useVault();
 
@@ -122,6 +127,21 @@ export function HamburgerMenu({
               <QrCodeIcon className="h-4 w-4 text-secondary" />
               <span>Transfer via QR (Bulk)</span>
             </button>
+
+            {supportsSync && onSync && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSync();
+                }}
+                data-testid="menu-sync"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-primary hover:bg-subtle"
+              >
+                <RefreshIcon className="h-4 w-4 text-secondary" />
+                <span>Zero-Knowledge Sync</span>
+              </button>
+            )}
 
             <button
               type="button"

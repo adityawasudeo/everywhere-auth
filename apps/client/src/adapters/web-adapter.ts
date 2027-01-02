@@ -3,14 +3,20 @@ import {
   type CameraPermissionStatus,
   type PickedFile,
   type PlatformAdapter,
+  type SyncTransport,
 } from '@everywhere-auth/platform';
 
 const MAX_PICKED_FILE_BYTES = 16 * 1024 * 1024;
 
-export function createWebAdapter(): PlatformAdapter {
+export interface WebAdapterOptions {
+  syncTransport?: SyncTransport;
+}
+
+export function createWebAdapter(options: WebAdapterOptions = {}): PlatformAdapter {
   const clock = new SystemClock();
   const secrets = new Map<string, string>();
   let encryptedVault: Uint8Array | null = null;
+  const syncTransport = options.syncTransport;
 
   return {
     capabilities: {
@@ -18,8 +24,10 @@ export function createWebAdapter(): PlatformAdapter {
       hasLiveQrScanner: false,
       hasBiometrics: false,
       supportsClipboardAutoClear: false,
+      supportsSync: syncTransport !== undefined,
     },
     clock,
+    ...(syncTransport ? { syncTransport } : {}),
     secureStorage: {
       async getSecret(key: string): Promise<string | null> {
         return secrets.get(key) ?? null;

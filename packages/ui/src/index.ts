@@ -1,6 +1,25 @@
 export { App, type AppProps } from './App.js';
 export { QrCodeSvg, type QrCodeSvgProps } from './components/QrCodeSvg.js';
 export { QrTransferModal, type QrTransferModalProps } from './components/QrTransferModal.js';
+export { SyncStatusPill, type SyncStatusPillProps } from './components/sync/SyncStatusPill.js';
+export {
+  SyncSettingsModal,
+  type SyncSettingsModalProps,
+} from './components/sync/SyncSettingsModal.js';
+export { PairDeviceModal, type PairDeviceModalProps } from './components/sync/PairDeviceModal.js';
+export {
+  RecoveryKeyModal,
+  type RecoveryKeyModalProps,
+} from './components/sync/RecoveryKeyModal.js';
+export {
+  SYNC_FOREGROUND_THROTTLE_MS,
+  SYNC_MUTATION_DEBOUNCE_MS,
+  SyncProvider,
+  useSync,
+  type SyncContextValue,
+  type SyncProviderProps,
+  type SyncStatus,
+} from './context/SyncContext.js';
 export {
   PlatformProvider,
   usePlatform,

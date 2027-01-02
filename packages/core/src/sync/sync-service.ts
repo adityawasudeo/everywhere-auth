@@ -6,7 +6,13 @@ import {
   randomBytes,
   zeroize,
 } from '../crypto/encoding.js';
-import { SyncAuthError, SyncConflictError, SyncError, SyncPairingError } from '../errors.js';
+import {
+  SyncAuthError,
+  SyncConflictError,
+  SyncError,
+  SyncPairingError,
+  VaultLockedError,
+} from '../errors.js';
 import { MAX_VAULT_ACCOUNTS, type AccountRecord } from '../vault/schema.js';
 import type { VaultService } from '../vault/vault-service.js';
 import { mergeVaultRecords } from './delta-engine.js';
@@ -911,10 +917,17 @@ export class SyncService {
       pk2Raw: session.pk2Raw,
       ciphertextB64: res.ciphertext,
     });
+    let savedConfig = false;
     try {
+      if (!this.vaultService.isUnlocked()) {
+        throw new VaultLockedError('Vault must be unlocked to complete device pairing');
+      }
       const nowIso = new Date(this.platform.clock.now()).toISOString();
       const allLocalIds = this.vaultService.getAllRecordsIncludingTombstones().map((r) => r.id);
       await this.runStateSerialized(async () => {
+        if (!this.vaultService.isUnlocked()) {
+          throw new VaultLockedError('Vault must be unlocked to complete device pairing');
+        }
         await this.saveConfig({
           serverUrl: session.serverUrl,
           vaultId: payload.vaultId,
@@ -927,9 +940,22 @@ export class SyncService {
           dirtyRecordIds: allLocalIds,
           lastSyncedAt: null,
         });
+        savedConfig = true;
       });
       const syncResult = await this.syncNow();
       return { status: 'completed', syncResult };
+    } catch (err) {
+      if (savedConfig) {
+        await this.runStateSerialized(async () => {
+          await this.platform.secureStorage
+            .deleteSecret(SYNC_CONFIG_STORAGE_KEY)
+            .catch(() => undefined);
+          await this.platform.secureStorage
+            .deleteSecret(SYNC_STATE_STORAGE_KEY)
+            .catch(() => undefined);
+        });
+      }
+      throw err;
     } finally {
       zeroize(payload.masterKey);
     }

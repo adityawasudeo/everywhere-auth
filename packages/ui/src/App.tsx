@@ -13,9 +13,12 @@ import { QrCodeIcon, ShieldIcon } from './components/Icons.js';
 import { ImportModal } from './components/ImportModal.js';
 import { QrTransferModal } from './components/QrTransferModal.js';
 import { SecuritySettingsModal } from './components/SecuritySettingsModal.js';
+import { PairDeviceModal } from './components/sync/PairDeviceModal.js';
+import { SyncSettingsModal } from './components/sync/SyncSettingsModal.js';
 import { Toast, type ToastMessage } from './components/Toast.js';
 import { ClockProviderWrapper, type ClockSubscription } from './context/ClockContext.js';
 import { usePlatform } from './context/PlatformContext.js';
+import { SyncProvider } from './context/SyncContext.js';
 import { ThemeProvider, type ThemePreference } from './context/ThemeContext.js';
 import {
   AUTOFILL_BANNER_DISMISSED_KEY,
@@ -31,6 +34,7 @@ export interface AppProps {
   clockSubscription?: ClockSubscription;
   cryptoWorker?: CryptoWorkerClient;
   initialThemePreference?: ThemePreference;
+  defaultSyncServerUrl?: string;
 }
 
 function formatImportSummaryToast(summary: ImportSummary): string {
@@ -64,6 +68,8 @@ function WorkspaceShell() {
   const [qrTransferInitialPayload, setQrTransferInitialPayload] = useState<string | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
+  const [isSyncOpen, setIsSyncOpen] = useState(false);
+  const [pairModalMode, setPairModalMode] = useState<'host' | 'join' | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastIdRef = useRef(0);
 
@@ -218,9 +224,28 @@ function WorkspaceShell() {
       setQrTransferInitialPayload(null);
       setIsDeleteOpen(false);
       setIsSecurityOpen(false);
+      setIsSyncOpen(false);
+      setPairModalMode(null);
       setToast(null);
     }
   }, [status]);
+
+  useEffect(() => {
+    if (wipeGeneration === 0) return;
+    setSearchQuery('');
+    setSelectedAccountId(null);
+    setIsAddOpen(false);
+    setIsMenuOpen(false);
+    setIsExportOpen(false);
+    setIsImportOpen(false);
+    setIsQrTransferOpen(false);
+    setQrTransferInitialTab('send');
+    setQrTransferInitialPayload(null);
+    setIsDeleteOpen(false);
+    setIsSecurityOpen(false);
+    setIsSyncOpen(false);
+    setPairModalMode(null);
+  }, [wipeGeneration]);
 
   useEffect(() => {
     if (!toast) return;
@@ -263,6 +288,7 @@ function WorkspaceShell() {
         onSearchChange={setSearchQuery}
         onOpenMenu={() => setIsMenuOpen(true)}
         onOpenAdd={() => setIsAddOpen(true)}
+        onOpenSync={() => setIsSyncOpen(true)}
       />
 
       <main className="mx-auto max-w-[1120px] space-y-4 bg-canvas px-4 py-6 sm:px-6 lg:px-8">
@@ -383,6 +409,7 @@ function WorkspaceShell() {
           setQrTransferInitialPayload(null);
           setIsQrTransferOpen(true);
         }}
+        onSync={() => setIsSyncOpen(true)}
         onDeleteAccounts={() => setIsDeleteOpen(true)}
         onSecurity={() => setIsSecurityOpen(true)}
       />
@@ -429,17 +456,43 @@ function WorkspaceShell() {
         />
       )}
 
+      {isSyncOpen && (
+        <SyncSettingsModal
+          isOpen={true}
+          onClose={() => setIsSyncOpen(false)}
+          onOpenPair={(mode) => setPairModalMode(mode)}
+          onNotify={(msg) => showToast(msg)}
+        />
+      )}
+
+      {pairModalMode !== null && (
+        <PairDeviceModal
+          isOpen={true}
+          initialMode={pairModalMode}
+          onClose={() => setPairModalMode(null)}
+          onPaired={(msg) => showToast(msg)}
+        />
+      )}
+
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
 
-export function App({ clock, clockSubscription, cryptoWorker, initialThemePreference }: AppProps) {
+export function App({
+  clock,
+  clockSubscription,
+  cryptoWorker,
+  initialThemePreference,
+  defaultSyncServerUrl,
+}: AppProps) {
   return (
     <ClockProviderWrapper clock={clock} subscription={clockSubscription}>
       <ThemeProvider initialPreference={initialThemePreference}>
         <VaultProvider cryptoWorker={cryptoWorker}>
-          <WorkspaceShell />
+          <SyncProvider defaultSyncServerUrl={defaultSyncServerUrl}>
+            <WorkspaceShell />
+          </SyncProvider>
         </VaultProvider>
       </ThemeProvider>
     </ClockProviderWrapper>

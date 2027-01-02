@@ -16,6 +16,11 @@ if (!rootElement) {
 }
 
 const testHarness = import.meta.env.VITE_ENABLE_TEST_BRIDGE === 'true' ? installTestBridge() : null;
+const defaultSyncServerUrl =
+  typeof import.meta.env.VITE_DEFAULT_SYNC_SERVER_URL === 'string' &&
+  import.meta.env.VITE_DEFAULT_SYNC_SERVER_URL.trim().length > 0
+    ? import.meta.env.VITE_DEFAULT_SYNC_SERVER_URL.trim()
+    : undefined;
 
 function isCapacitorNativeRuntime(): boolean {
   if (typeof window === 'undefined') {
@@ -49,6 +54,7 @@ async function bootstrap(): Promise<void> {
           clockSubscription={testHarness?.clockSubscription}
           cryptoWorker={cryptoWorker}
           initialThemePreference={testHarness?.initialThemePreference}
+          defaultSyncServerUrl={defaultSyncServerUrl}
         />
       </PlatformProvider>
     </StrictMode>

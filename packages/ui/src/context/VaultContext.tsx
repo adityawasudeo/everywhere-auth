@@ -11,6 +11,7 @@ import {
 import {
   InvalidPassphraseOrCorruptFileError,
   MIN_VAULT_PASSPHRASE_LENGTH,
+  SYNC_CONFIG_STORAGE_KEY,
   VEK_STORAGE_KEY,
   VaultLockedError,
   VaultService,
@@ -88,6 +89,7 @@ export interface VaultContextValue {
   status: VaultStatus;
   errorMessage: string | null;
   accounts: readonly AccountRecord[];
+  vaultService: VaultService;
   hasPinLock: boolean;
   isPassphraseProtected: boolean;
   autoLockMinutes: number;
@@ -113,6 +115,9 @@ export interface VaultContextValue {
   unlockWithBiometrics(): Promise<boolean>;
   lockNow(): void;
   wipeAllData(): Promise<void>;
+  onVaultMutated(listener: (recordIds: string[]) => void): () => void;
+  applySyncedRecords(records: readonly AccountRecord[]): Promise<void>;
+  refreshAccounts(): void;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
@@ -245,6 +250,21 @@ export function VaultProvider({
   const lockoutUntilMsRef = useRef<number | null>(null);
   const unlockInFlightRef = useRef(false);
   const pinMutationInFlightRef = useRef(false);
+  const mutationListenersRef = useRef(new Set<(recordIds: string[]) => void>());
+
+  const notifyVaultMutated = useCallback((recordIds: string[]) => {
+    if (recordIds.length === 0) return;
+    for (const listener of mutationListenersRef.current) {
+      listener(recordIds);
+    }
+  }, []);
+
+  const onVaultMutated = useCallback((listener: (recordIds: string[]) => void) => {
+    mutationListenersRef.current.add(listener);
+    return () => {
+      mutationListenersRef.current.delete(listener);
+    };
+  }, []);
 
   const updateStatus = useCallback((next: VaultStatus) => {
     statusRef.current = next;
@@ -277,6 +297,20 @@ export function VaultProvider({
   const syncAccounts = useCallback(() => {
     setAccounts(vaultService.listAccounts({ sortBy: 'displayName' }));
   }, [vaultService]);
+
+  const refreshAccounts = useCallback(() => {
+    if (vaultService.isUnlocked()) {
+      syncAccounts();
+    }
+  }, [vaultService, syncAccounts]);
+
+  const applySyncedRecords = useCallback(
+    async (records: readonly AccountRecord[]) => {
+      await vaultService.applySyncedRecords(records.slice());
+      syncAccounts();
+    },
+    [vaultService, syncAccounts]
+  );
 
   useEffect(() => {
     return () => {
@@ -459,35 +493,39 @@ export function VaultProvider({
     async (input: CreateAccountInput) => {
       const created = await vaultService.addAccount(input);
       syncAccounts();
+      notifyVaultMutated([created.id]);
       return created;
     },
-    [vaultService, syncAccounts]
+    [vaultService, syncAccounts, notifyVaultMutated]
   );
 
   const updateAccount = useCallback(
     async (id: string, patch: UpdateAccountInput) => {
       const updated = await vaultService.updateAccount(id, patch);
       syncAccounts();
+      notifyVaultMutated([updated.id]);
       return updated;
     },
-    [vaultService, syncAccounts]
+    [vaultService, syncAccounts, notifyVaultMutated]
   );
 
   const deleteAccount = useCallback(
     async (id: string) => {
       await vaultService.deleteAccount(id);
       syncAccounts();
+      notifyVaultMutated([id]);
     },
-    [vaultService, syncAccounts]
+    [vaultService, syncAccounts, notifyVaultMutated]
   );
 
   const incrementHotpCounter = useCallback(
     async (id: string) => {
       const updated = await vaultService.incrementHotpCounter(id);
       syncAccounts();
+      notifyVaultMutated([updated.id]);
       return updated;
     },
-    [vaultService, syncAccounts]
+    [vaultService, syncAccounts, notifyVaultMutated]
   );
 
   const exportEncrypted = useCallback(
@@ -529,11 +567,22 @@ export function VaultProvider({
       analysis: ImportAnalysis,
       resolutions: ReadonlyMap<number, ConflictResolutionAction>
     ) => {
+      const before = new Map(
+        vaultService.getAllRecordsIncludingTombstones().map((r) => [r.id, r.revision])
+      );
       const summary = await vaultService.commitImport(analysis, resolutions);
+      const after = vaultService.getAllRecordsIncludingTombstones();
+      const changedIds: string[] = [];
+      for (const rec of after) {
+        if (before.get(rec.id) !== rec.revision) {
+          changedIds.push(rec.id);
+        }
+      }
       syncAccounts();
+      notifyVaultMutated(changedIds);
       return summary;
     },
-    [vaultService, syncAccounts]
+    [vaultService, syncAccounts, notifyVaultMutated]
   );
 
   const setPinLock = useCallback(
@@ -951,8 +1000,25 @@ export function VaultProvider({
   const wipeAllData = useCallback(async () => {
     sessionEpochRef.current += 1;
     setAccounts([]);
+    let syncServerUrlToRevoke: string | null = null;
+    try {
+      const rawSyncConfig = await platform.secureStorage.getSecret(SYNC_CONFIG_STORAGE_KEY);
+      if (rawSyncConfig) {
+        const parsed = JSON.parse(rawSyncConfig) as { serverUrl?: unknown };
+        if (typeof parsed.serverUrl === 'string' && parsed.serverUrl.length > 0) {
+          syncServerUrlToRevoke = parsed.serverUrl;
+        }
+      }
+    } catch {
+      // Ignore malformed sync config during wipe
+    }
     await platform.sessionStorage?.clearSession().catch(() => undefined);
     await vaultService.wipeAllData();
+    if (syncServerUrlToRevoke) {
+      await platform.syncTransport
+        ?.revokePermission?.(syncServerUrlToRevoke)
+        .catch(() => undefined);
+    }
     hasPinLockRef.current = false;
     setHasPinLock(false);
     setIsPassphraseProtected(false);
@@ -970,6 +1036,7 @@ export function VaultProvider({
       status,
       errorMessage,
       accounts,
+      vaultService,
       hasPinLock,
       isPassphraseProtected,
       autoLockMinutes,
@@ -992,11 +1059,15 @@ export function VaultProvider({
       unlockWithBiometrics,
       lockNow,
       wipeAllData,
+      onVaultMutated,
+      applySyncedRecords,
+      refreshAccounts,
     }),
     [
       status,
       errorMessage,
       accounts,
+      vaultService,
       hasPinLock,
       isPassphraseProtected,
       autoLockMinutes,
@@ -1019,6 +1090,9 @@ export function VaultProvider({
       unlockWithBiometrics,
       lockNow,
       wipeAllData,
+      onVaultMutated,
+      applySyncedRecords,
+      refreshAccounts,
     ]
   );
 
